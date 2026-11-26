@@ -1,5 +1,18 @@
 # Personal AI — Windows n8n setup and maintenance
 
+## License and permissions
+
+**Proprietary — all rights reserved.** Copying, cloning, modification,
+redistribution, running/deployment, and other reuse require Muthuram30's prior
+written permission, subject to applicable law and GitHub's platform terms.
+Commercial or business use requires a separate written agreement or express
+written commercial authorization. Attribution alone is not permission.
+
+See [LICENSE](LICENSE) for the complete terms and permission contact.
+This is not an open-source license. A public GitHub repository can still be
+viewed and forked under GitHub's Terms of Service; this notice is not an access
+control mechanism.
+
 This package contains complete workflow exports, an interactive PowerShell setup wizard, private FastAPI routing source, tests, and maintenance tools. It extends the existing assistant; it does not rebuild a configured installation.
 
 ## Current installation

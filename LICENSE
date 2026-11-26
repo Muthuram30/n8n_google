@@ -1,0 +1,75 @@
+PROPRIETARY LICENSE — ALL RIGHTS RESERVED
+
+Copyright (c) 2026 Muthuram30. All rights reserved.
+
+Project: Personal AI — n8n Google Assistant
+Repository: https://github.com/Muthuram30/n8n_google
+
+1. Scope and ownership
+
+This notice applies to the original source code, n8n workflow definitions,
+scripts, documentation, configuration templates, and other original material
+in this repository to the extent owned by Muthuram30 (the "Owner"), unless a
+file expressly identifies different terms (the "Material").
+
+The Owner retains all rights in the Material. Public availability is not a
+grant of an open-source license, a dedication to the public domain, or
+permission to reuse the Material.
+
+2. Prior written permission required
+
+Except for the limited exceptions in Section 4, no permission is granted to
+use, run, deploy, copy, clone, download, modify, adapt, create derivative works
+from, reproduce, redistribute, publish, sublicense, sell, or otherwise exploit
+the Material, in whole or in part, without the Owner's prior written permission.
+
+Personal, educational, research, nonprofit, and noncommercial purposes do not
+automatically confer permission. Attribution alone is not permission.
+
+3. Commercial and business activities
+
+Any commercial or business use requires a separate written agreement with the
+Owner or the Owner's express prior written authorization for the specific
+commercial use. This includes paid or internal business use, client work,
+consulting, resale, incorporation into a commercial product, and providing a
+hosted, SaaS, managed, or paid automation service using the Material.
+
+Permission for one purpose does not authorize another purpose. A permission
+request, silence, a repository star, an issue, a pull request, access to the
+repository, or possession of a copy is not consent.
+
+4. Applicable law, GitHub, and third-party material
+
+Nothing in this notice restricts rights or exceptions that cannot lawfully be
+excluded under applicable law. Nothing in this notice revokes or purports to
+override rights expressly granted by the Owner under GitHub's applicable Terms
+of Service, including viewing and forking a public repository through GitHub.
+Those platform rights do not, by themselves, grant a separate license from the
+Owner for commercial exploitation or reuse beyond their scope.
+
+Third-party software, dependencies, services, models, trademarks, and other
+material are governed by their respective owners' terms and licenses. This
+notice does not change those terms or claim ownership of third-party material.
+Any separate rights validly granted before this notice are not revoked by it.
+
+5. Notices and permission requests
+
+Copies made under an applicable exception or the Owner's written permission
+must retain this notice to the extent permitted by applicable law and that
+permission. No patent or trademark rights are granted by this notice.
+
+Request permission from the repository owner through:
+https://github.com/Muthuram30
+
+Any permission must identify the permitted use and scope in writing.
+
+6. No warranty; limitation of liability
+
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE MATERIAL IS PROVIDED "AS IS",
+WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. TO THE EXTENT PERMITTED
+BY APPLICABLE LAW, THE OWNER IS NOT LIABLE FOR CLAIMS, DAMAGES, OR OTHER
+LIABILITY ARISING FROM OR IN CONNECTION WITH THE MATERIAL OR ITS USE.
+
+All rights not expressly granted in a separate written permission or agreement,
+or necessarily available under Section 4, are reserved.
