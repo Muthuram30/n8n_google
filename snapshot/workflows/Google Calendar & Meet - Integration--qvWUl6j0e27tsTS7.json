@@ -1,0 +1,3774 @@
+{
+  "id": "qvWUl6j0e27tsTS7",
+  "name": "Google Calendar & Meet - Integration",
+  "description": null,
+  "active": true,
+  "activeVersionId": "08aaef73-3207-452a-8241-ee7f49e4f091",
+  "createdAt": "2026-11-15T16:20:21.948Z",
+  "updatedAt": "2026-11-26T12:26:26.597Z",
+  "isArchived": false,
+  "versionId": "08aaef73-3207-452a-8241-ee7f49e4f091",
+  "versionCounter": 28,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "d788f8f7-80f8-4d4b-8e10-de6e94e4d18d",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1408,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "ba6e4107-70ee-4172-ae4b-75cf916808ff",
+      "name": "Validate Calendar Parameters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        -1184,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst input = $json;\nconst action = String(input.action || '');\nif(input.execution_phase==='approved' && (input.status!=='claimed' || !input.request_id)) throw new Error('Claimed approval required');\nif(action==='calendar_meet' && input.params?.calendar_id && input.params.calendar_id!=='primary') throw new Error('Meet creation is restricted to primary calendar');\nconst allowed = ['calendar_read', 'calendar_availability', 'calendar_create', 'calendar_update', 'calendar_cancel', 'calendar_meet'];\nif (!allowed.includes(action)) throw new Error('Unsupported Calendar action.');\nif (!input.params || typeof input.params !== 'object' || Array.isArray(input.params)) throw new Error('Calendar parameters must be an object.');\n\nconst params = { ...input.params };\nconst clean = (value) => typeof value === 'string' ? value.trim() : '';\nfor (const key of ['title', 'description', 'date_expression', 'end_date_expression', 'start_time', 'end_time', 'timezone', 'location', 'calendar_id', 'event_id', 'search_title', 'range']) {\n  if (key in params) params[key] = clean(params[key]);\n}\nparams.timezone = params.timezone || 'Asia/Kolkata';\nparams.calendar_id = params.calendar_id || 'primary';\nparams.calendar_ids = Array.isArray(params.calendar_ids) && params.calendar_ids.length\n  ? params.calendar_ids.map(clean).filter(Boolean)\n  : [params.calendar_id];\nparams.attendees = Array.isArray(params.attendees) ? params.attendees.map(clean).filter(Boolean) : [];\nfor (const attendee of params.attendees) {\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(attendee)) throw new Error('Invalid Calendar attendee: ' + attendee);\n}\nif (params.duration_minutes == null) {\n  delete params.duration_minutes;\n} else {\n  params.duration_minutes = Number(params.duration_minutes);\n  if (!Number.isFinite(params.duration_minutes) || params.duration_minutes <= 0 || params.duration_minutes > 10080) {\n    throw new Error('Calendar duration must be between 1 minute and 7 days.');\n  }\n}\n\nif (action === 'calendar_create' && !params.title) throw new Error('A Calendar event title is required.');\nif (action === 'calendar_update' || action === 'calendar_cancel') {\n  if (!params.event_id && !params.search_title) throw new Error('Provide the Calendar event ID or an event title to find.');\n}\nif (action === 'calendar_meet' && !params.event_id && !params.search_title && !params.title) {\n  throw new Error('Provide an existing event ID/title or a title for a new Meet event.');\n}\n\nreturn {\n  json: {\n    ...input,\n    action,\n    params,\n    execution_phase: input.execution_phase === 'approved' ? 'approved' : 'request',\n    priority: input.priority || 'medium',\n    chat_id: String(input.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID'),\n    request_id: input.request_id || 'calendar-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),\n  },\n};\n"
+      }
+    },
+    {
+      "id": "e517c315-194d-464c-8c35-d49b5e330d28",
+      "name": "Resolve Calendar DateTime",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        -944,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst input = $json;\nconst params = { ...input.params };\nconst DateTime = $now.constructor;\nconst zone = params.timezone || 'Asia/Kolkata';\nconst now = $now.setZone(zone);\nif (!now.isValid) return { json: { ...input, clarification_needed: true, clarification_message: 'The timezone is invalid. Use an IANA timezone such as Asia/Kolkata.' } };\n\nconst clean = (value) => typeof value === 'string' ? value.trim() : '';\nconst weekdays = { monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7 };\n\nfunction parseTime(value) {\n  const text = clean(value).toLowerCase();\n  if (!text) return null;\n  let match = text.match(/^(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)$/i);\n  if (match) {\n    let hour = Number(match[1]);\n    const minute = Number(match[2] || 0);\n    if (hour < 1 || hour > 12 || minute > 59) return null;\n    if (match[3].toLowerCase() === 'pm' && hour !== 12) hour += 12;\n    if (match[3].toLowerCase() === 'am' && hour === 12) hour = 0;\n    return { hour, minute };\n  }\n  match = text.match(/^(\\d{1,2})(?::(\\d{2}))$/);\n  if (!match) return null;\n  const hour = Number(match[1]);\n  const minute = Number(match[2] || 0);\n  return hour <= 23 && minute <= 59 ? { hour, minute } : null;\n}\n\nfunction extractEmbeddedTime(expression) {\n  const match = clean(expression).match(/\\bat\\s+(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)/i);\n  return match ? parseTime(match[1]) : null;\n}\n\nfunction resolveDay(expression) {\n  const text = clean(expression).toLowerCase();\n  if (!text || text === 'today') return now.startOf('day');\n  if (text === 'tomorrow') return now.plus({ days: 1 }).startOf('day');\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) return DateTime.fromISO(text, { zone }).startOf('day');\n  const iso = DateTime.fromISO(text, { zone });\n  if (iso.isValid) return iso.startOf('day');\n  const weekdayMatch = text.match(/^(this|next)\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s+at\\s+.+)?$/i);\n  if (weekdayMatch) {\n    const target = weekdays[weekdayMatch[2].toLowerCase()];\n    let delta = (target - now.weekday + 7) % 7;\n    if (weekdayMatch[1].toLowerCase() === 'next') delta = delta === 0 ? 7 : delta;\n    return now.plus({ days: delta }).startOf('day');\n  }\n  return null;\n}\n\nfunction makeDateTime(day, time) {\n  if (!day || !day.isValid || !time) return null;\n  const value = day.set({ hour: time.hour, minute: time.minute, second: 0, millisecond: 0 });\n  if (!value.isValid || value.hour !== time.hour || value.minute !== time.minute) return null;\n  if (typeof value.getPossibleOffsets === 'function' && value.getPossibleOffsets().length > 1) return { ambiguous: true };\n  return value;\n}\n\nfunction clarification(message) {\n  return { json: { ...input, params, clarification_needed: true, clarification_message: message } };\n}\n\nparams.timezone = zone;\nparams.calendar_id = params.calendar_id || 'primary';\nparams.calendar_ids = Array.isArray(params.calendar_ids) && params.calendar_ids.length ? params.calendar_ids : [params.calendar_id];\n\nconst action = input.action;\nif (input.execution_phase === 'approved' && params.start && params.end) {\n  const start = DateTime.fromISO(params.start, { setZone: true });\n  const end = DateTime.fromISO(params.end, { setZone: true });\n  if (!start.isValid || !end.isValid || end <= start) return clarification('The approved Calendar start or end time is invalid.');\n} else if (action === 'calendar_read') {\n  const range = clean(params.range) || clean(params.date_expression) || 'upcoming';\n  if (range === 'today') {\n    params.time_min = now.startOf('day').toISO();\n    params.time_max = now.endOf('day').toISO();\n  } else if (range === 'tomorrow') {\n    const day = now.plus({ days: 1 });\n    params.time_min = day.startOf('day').toISO();\n    params.time_max = day.endOf('day').toISO();\n  } else if (range === 'next_week' || range === 'next week') {\n    const daysToMonday = ((8 - now.weekday) % 7) || 7;\n    const start = now.plus({ days: daysToMonday }).startOf('day');\n    params.time_min = start.toISO();\n    params.time_max = start.plus({ days: 7 }).toISO();\n  } else if (range === 'date_range') {\n    const start = resolveDay(params.date_expression);\n    const end = resolveDay(params.end_date_expression);\n    if (!start || !end || !start.isValid || !end.isValid || end < start) return clarification('Please provide an unambiguous Calendar date range.');\n    params.time_min = start.startOf('day').toISO();\n    params.time_max = end.endOf('day').toISO();\n  } else if (range === 'upcoming') {\n    params.time_min = now.toISO();\n    params.time_max = now.plus({ days: 7 }).toISO();\n  } else {\n    const day = resolveDay(range);\n    if (!day || !day.isValid) return clarification('I could not resolve the Calendar date. Please use today, tomorrow, next Monday, next week, or YYYY-MM-DD.');\n    params.time_min = day.startOf('day').toISO();\n    params.time_max = day.endOf('day').toISO();\n  }\n  params.limit = Math.max(1, Math.min(50, Math.trunc(Number(params.limit || 10)) || 10));\n} else if (action === 'calendar_availability' || action === 'calendar_create' || (action === 'calendar_meet' && !params.event_id && !params.search_title) || (action === 'calendar_update' && (params.date_expression || params.start_time || params.end_time || params.duration_minutes))) {\n  const day = resolveDay(params.date_expression);\n  if (!day || !day.isValid) return clarification('Please provide an unambiguous event date.');\n  const startTime = parseTime(params.start_time) || extractEmbeddedTime(params.date_expression);\n  if (!startTime) return clarification('Please provide an unambiguous event start time.');\n  const start = makeDateTime(day, startTime);\n  if (!start || start.ambiguous) return clarification('The event start time is invalid or ambiguous in the selected timezone.');\n  let end;\n  if (params.end_time) {\n    const endTime = parseTime(params.end_time);\n    if (!endTime) return clarification('The event end time is invalid.');\n    end = makeDateTime(day, endTime);\n    if (end && !end.ambiguous && end <= start) end = end.plus({ days: 1 });\n  } else if (params.duration_minutes) {\n    end = start.plus({ minutes: Number(params.duration_minutes) });\n  } else {\n    return clarification('Please provide an event end time or duration.');\n  }\n  if (!end || end.ambiguous || !end.isValid || end <= start) return clarification('The event end time is invalid or ambiguous.');\n  if (input.execution_phase !== 'approved' && start <= now && action !== 'calendar_availability') return clarification('The event start time is in the past. Please provide a future time.');\n  params.start = start.toISO();\n  params.end = end.toISO();\n  params.time_min = params.start;\n  params.time_max = params.end;\n  params.has_time_change = action === 'calendar_update';\n}\n\nif (['calendar_update', 'calendar_cancel', 'calendar_meet'].includes(action) && (params.event_id || params.search_title)) {\n  const searchDay = params.date_expression ? resolveDay(params.date_expression) : null;\n  params.search_start = (searchDay && searchDay.isValid ? searchDay.startOf('day') : now.minus({ days: 1 })).toISO();\n  params.search_end = (searchDay && searchDay.isValid ? searchDay.endOf('day') : now.plus({ days: 90 })).toISO();\n}\n\nif (action === 'calendar_update') {\n  const patch = {};\n  if (params.title) patch.summary = params.title;\n  if ('description' in params) patch.description = params.description;\n  if ('location' in params) patch.location = params.location;\n  if (params.start && params.end) {\n    patch.start = { dateTime: params.start, timeZone: zone };\n    patch.end = { dateTime: params.end, timeZone: zone };\n  }\n  if (Array.isArray(params.attendees) && params.attendees.length) patch.attendees = params.attendees.map((email) => ({ email }));\n  params.update_body = patch;\n}\n\nparams.meet_existing = action === 'calendar_meet' && Boolean(params.event_id || params.search_title);\nparams.needs_conflict_check = action === 'calendar_create' || (action === 'calendar_meet' && !params.meet_existing) || (action === 'calendar_update' && Boolean(params.has_time_change));\nparams.conference_request_id = params.conference_request_id || ('n8n-' + input.request_id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80));\n\nreturn { json: { ...input, params, clarification_needed: false } };\n"
+      }
+    },
+    {
+      "id": "3733e6eb-336f-4402-8635-d2a4398e5483",
+      "name": "Calendar Parameters Clear?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -704,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e1c17e86-9a4b-4fd9-a340-8ba37107a246",
+              "leftValue": "={{ !$json.clarification_needed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e4d18cc2-8006-4fde-bea7-be690f0f8a28",
+      "name": "Calendar Action Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -464,
+        -48
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "676993a0-d0a8-4534-9ff3-7bd7f4a2f0ab",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_read",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Read"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "21464c9a-c482-437f-bfed-bdb2a30c9c0b",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_availability",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Availability"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "e84df843-ebed-4b72-9827-b44edd3caa4f",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_create",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Create"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6c877e4e-c7ad-4042-a6d5-379205fba9a7",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f07e5e0f-8738-4e6a-b584-103f74a272a7",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_cancel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cancel"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "eb175679-d7ae-4fca-86e8-a91a7314cf20",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_meet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Meet"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6c041e48-58b3-47e7-8ad3-efc08c5bb24b",
+      "name": "Calendar Read Events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -176,
+        -528
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeMin",
+              "value": "={{ $json.params.time_min }}"
+            },
+            {
+              "name": "timeMax",
+              "value": "={{ $json.params.time_max }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "={{ $json.params.limit || 10 }}"
+            },
+            {
+              "name": "singleEvents",
+              "value": "true"
+            },
+            {
+              "name": "orderBy",
+              "value": "startTime"
+            },
+            {
+              "name": "timeZone",
+              "value": "Asia/Kolkata"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "00adeea3-a56c-4355-868b-240266ff024d",
+      "name": "Calendar FreeBusy Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        -176,
+        -320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/calendar/v3/freeBusy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { timeMin: $json.params.start, timeMax: $json.params.end, timeZone: $json.params.timezone, items: $json.params.calendar_ids.map(id => ({ id })) } }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "ee5557d9-3291-40c1-b4b8-7f7f80f4616c",
+      "name": "Find Matching Calendar Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -176,
+        -48
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events' + ($json.params.event_id ? '/' + encodeURIComponent($json.params.event_id) : '?singleEvents=true&orderBy=startTime&timeMin=' + encodeURIComponent($json.params.search_start) + '&timeMax=' + encodeURIComponent($json.params.search_end) + '&q=' + encodeURIComponent($json.params.search_title || '')) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "1d77647c-77fd-48d6-a933-58f207a815b2",
+      "name": "Validate Matching Calendar Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        64,
+        -48
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst context = $('Resolve Calendar DateTime').first().json;\nconst params = { ...context.params };\nconst response = $json || {};\nlet events = [];\nif (Array.isArray(response.items)) events = response.items;\nelse if (response.id) events = [response];\nif (params.search_title) {\n  const wanted = params.search_title.toLowerCase();\n  events = events.filter((event) => String(event.summary || '').toLowerCase().includes(wanted));\n}\nevents = events.filter((event) => event.status !== 'cancelled');\nif (!events.length) throw new Error('No matching Calendar event was found. Please provide the exact event ID or a more specific title/date.');\nif (events.length > 1) {\n  const choices = events.slice(0, 5).map((event) => (event.summary || '(Untitled)') + ' at ' + (event.start?.dateTime || event.start?.date || 'unknown time'));\n  throw new Error('Multiple Calendar events matched. Please clarify using the event ID: ' + choices.join(' | '));\n}\nconst event = events[0];\nif(context.action==='calendar_cancel' && event.extendedProperties?.private?.createdBy!=='personal-ai-n8n') throw new Error('Deletion denied: event was not created by this assistant');\nif(context.execution_phase==='approved' && context.action==='calendar_cancel' && (params.existing_event?.title !== (event.summary||'(Untitled)') || params.existing_event?.start !== (event.start?.dateTime||event.start?.date||''))) throw new Error('Event changed since approval');\nparams.event_id = event.id;\nparams.existing_event = {\n  id: event.id,\n  title: event.summary || '(Untitled)',\n  description: event.description || '',\n  location: event.location || '',\n  start: event.start?.dateTime || event.start?.date || '',\n  end: event.end?.dateTime || event.end?.date || '',\n  attendees: Array.isArray(event.attendees) ? event.attendees.map((item) => item.email).filter(Boolean) : [],\n  meet_url: event.hangoutLink || '',\n};\nreturn { json: { ...context, params } };\n"
+      }
+    },
+    {
+      "id": "e4607590-10b3-4130-a6b4-f013a65f2ea2",
+      "name": "Post Lookup Calendar Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        304,
+        -48
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9f6519a6-a448-47f2-b069-5b2f8f17bf0f",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "dcba44fc-1f9b-4f69-a91f-7c3fdc81852a",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_cancel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cancel"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "deb920a3-f8e9-4aac-a995-96bfdf31d5d2",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_meet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Meet"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dff7ce1b-37cb-4789-8aaa-a0e9ef93b046",
+      "name": "Meet Uses Existing Event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -176,
+        288
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b0710666-b2b8-440d-9136-627fa846846f",
+              "leftValue": "={{ $json.params.meet_existing }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d25cc0f5-d032-4dad-87d7-fee800cd9487",
+      "name": "Check Event Conflicts",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "47b1b233-d01e-480a-943d-1538c51bf59b",
+              "leftValue": "={{ $json.params.needs_conflict_check }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ba57e724-ae01-4ec3-86b7-7cdb24e65b19",
+      "name": "Calendar Conflict Query",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        800,
+        48
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events?singleEvents=true&orderBy=startTime&timeMin=' + encodeURIComponent($json.params.start) + '&timeMax=' + encodeURIComponent($json.params.end) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "50b9fbe1-f410-44ff-8e37-206ba6e3d292",
+      "name": "Evaluate Calendar Conflicts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        48
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst context = (() => {\n  try { return $('Validate Matching Calendar Event').first().json; } catch { return $('Resolve Calendar DateTime').first().json; }\n})();\nconst params = context.params;\nconst items = Array.isArray($json.items) ? $json.items : [];\nconst conflicts = items.filter((event) => event.status !== 'cancelled' && event.transparency !== 'transparent' && event.id !== params.event_id);\nreturn {\n  json: {\n    ...context,\n    conflict_found: conflicts.length > 0,\n    conflict_message: conflicts.length ? 'The requested time conflicts with: ' + conflicts.slice(0, 5).map((event) => (event.summary || '(Untitled)') + ' at ' + (event.start?.dateTime || event.start?.date || 'unknown time')).join(' | ') : '',\n  },\n};\n"
+      }
+    },
+    {
+      "id": "3835ec38-b899-4546-a850-7c4068c7cc93",
+      "name": "Calendar Conflict Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1280,
+        48
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "35bda877-bc85-4f83-900f-f98f505bcf98",
+              "leftValue": "={{ $json.conflict_found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "52b2ca4b-d9be-4057-8545-cddaa498ec4c",
+      "name": "Approved Calendar Write?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        272
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1fd69549-ed85-4136-ac13-fddf6d287196",
+              "leftValue": "={{ $json.execution_phase === 'approved' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a7c008bd-793a-444f-8a4a-3ae14855d7af",
+      "name": "Prepare Calendar Confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        368
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst input = $json;\nconst p = input.params;\nconst actionLabels = {\n  calendar_create: 'Create event', calendar_update: 'Update event',\n  calendar_cancel: 'Cancel event', calendar_meet: p.meet_existing ? 'Add Google Meet link' : 'Create event with Google Meet',\n};\nconst existing = p.existing_event || {};\nconst title = p.title || existing.title || '(Untitled)';\nconst start = p.start || existing.start || '(unchanged)';\nconst end = p.end || existing.end || '(unchanged)';\nconst attendees = p.attendees?.length ? p.attendees.join(', ') : (existing.attendees?.length ? existing.attendees.join(', ') : 'None');\nconst requestedChange = input.action === 'calendar_update'\n  ? JSON.stringify(p.update_body || {})\n  : input.action === 'calendar_cancel'\n    ? 'Delete/cancel the selected event'\n    : input.action === 'calendar_meet'\n      ? (p.meet_existing ? 'Add Google Meet conferencing to the selected event' : 'Create a new event with Google Meet')\n      : 'Create the event';\n\nreturn {\n  json: {\n    ...input,\n    task: actionLabels[input.action] + ': ' + title,\n    confirmation_text: '?? Calendar confirmation required\\n\\nAction: ' + actionLabels[input.action] + '\\nTitle: ' + title + '\\nStart: ' + start + '\\nEnd: ' + end + '\\nTimezone: ' + p.timezone + '\\nAttendees: ' + attendees + '\\nLocation: ' + (p.location || existing.location || 'None') + '\\nRequested change: ' + requestedChange + '\\n\\nThis approval expires in 15 minutes.',\n  },\n};\n"
+      }
+    },
+    {
+      "id": "95681f1f-9815-40f4-8b18-3be57f57865d",
+      "name": "PendingConfirmations",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        368
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "chat_id": "={{ $json.chat_id }}",
+            "task": "={{ $json.task }}",
+            "priority": "={{ $json.priority }}",
+            "status": "pending",
+            "action": "={{ $json.action }}",
+            "params_json": "={{ JSON.stringify($json.params) }}",
+            "expires_at": "={{ $now.setZone('Asia/Kolkata').plus({ minutes: 15 }).toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task",
+              "displayName": "task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "params_json",
+              "displayName": "params_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f344078-1426-4942-b509-221b4facd2a6",
+      "name": "Send Calendar Confirmation",
+      "webhookId": "53f9f21a-5eca-4399-9c8d-f6050492e199",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1520,
+        368
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ String(( $(\"Prepare Calendar Confirmation\").first().json.confirmation_text ) ?? \"\").replace(/&/g,\"&amp;\").replace(/</g,\"&lt;\").replace(/>/g,\"&gt;\") }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✔️ Confirm",
+                    "additionalFields": {
+                      "callback_data": "={{ 'confirm:' + $json.request_id }}"
+                    }
+                  },
+                  {
+                    "text": "✖️ Cancel",
+                    "additionalFields": {
+                      "callback_data": "={{ 'cancel:' + $json.request_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "e7e89885-ce7d-45cd-9cb7-dee1c1ffbf19",
+      "name": "Execute Calendar Write Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1040,
+        192
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "902d5e85-32fa-4e3b-82bb-ba7f4861e2d9",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_create",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Create"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "51488742-c2ad-4b89-90cb-00ebd4c55ee0",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "75587c14-d05d-4903-9bd4-681fdf89566b",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_cancel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cancel"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8139c292-2df9-4512-9d76-e9479f416d58",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "calendar_meet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Meet"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3ed910da-bf6f-4f6f-a257-169fe2f49060",
+      "name": "Execute Meet Existing Event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1280,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b5778072-251e-427b-a733-d1fc6513d2f5",
+              "leftValue": "={{ $json.params.meet_existing }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9122d1c2-fe48-4668-883b-82b8fbc2b26c",
+      "name": "Calendar Create Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        -128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events?sendUpdates=none' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {summary:$json.params.title,description:$json.params.description||\"\",location:$json.params.location||\"\",start:{dateTime:$json.params.start,timeZone:$json.params.timezone},end:{dateTime:$json.params.end,timeZone:$json.params.timezone},attendees:($json.params.attendees||[]).map(email=>({email})),extendedProperties:{private:{createdBy:\"personal-ai-n8n\"}}} }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "819a4285-7295-45bc-8632-1a82ef979b8e",
+      "name": "Calendar Update Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events/' + encodeURIComponent($json.params.event_id) + '?sendUpdates=none' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.params.update_body }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "2411bc08-57ce-4002-a528-3284645a9536",
+      "name": "Calendar Delete Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        128
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events/' + encodeURIComponent($json.params.event_id) + '?sendUpdates=none' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "4798725e-ed00-4bc0-9e43-7c28874a3503",
+      "name": "Calendar Create With Meet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events?conferenceDataVersion=1&sendUpdates=none' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { extendedProperties: { private: { createdBy: \"personal-ai-n8n\" } }, summary: $json.params.title, description: $json.params.description || \"\", location: $json.params.location || \"\", start: { dateTime: $json.params.start, timeZone: $json.params.timezone }, end: { dateTime: $json.params.end, timeZone: $json.params.timezone }, attendees: ($json.params.attendees || []).map(email => ({ email })), conferenceData: { createRequest: { requestId: $json.params.conference_request_id, conferenceSolutionKey: { type: \"hangoutsMeet\" } } } } }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "5343bb41-1425-45ef-bc31-5fb887d500eb",
+      "name": "Calendar Add Meet Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        368
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events/' + encodeURIComponent($json.params.event_id) + '?conferenceDataVersion=1&sendUpdates=none' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { conferenceData: { createRequest: { requestId: $json.params.conference_request_id, conferenceSolutionKey: { type: \"hangoutsMeet\" } } } } }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "vrXPTif5PYFlKcH9",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "0e0eb559-c565-4262-88c1-e34c0bb3e686",
+      "name": "Format Calendar Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        112,
+        -512
+      ],
+      "parameters": {
+        "jsCode": "// Ignore the native node's empty success item when its error branch contains a failure.\nfor (const name of [\"Calendar Read Events\",\"Calendar FreeBusy Check\"]) {\n  let errors = [];\n  try { errors = $(name).all(1); } catch {}\n  if (errors.some(item => item.json?.error || item.json?.details?.message)) return [];\n}\nconst $json=$input.first().json; const result=(()=>{\nconst context = $('Resolve Calendar DateTime').first().json;\nif (context.action === 'calendar_availability') {\n  const calendars = $json.calendars || {};\n  const lines = Object.entries(calendars).map(([id, value]) => {\n    const busy = Array.isArray(value.busy) ? value.busy : [];\n    return id + ': ' + (busy.length ? 'Busy (' + busy.map((slot) => slot.start + ' to ' + slot.end).join(', ') + ')' : 'Available');\n  });\n  return { json: { ...context, text: '?? Calendar availability\\n\\n' + (lines.join('\\n') || 'No availability data returned.') } };\n}\nconst events = $input.all().flatMap((item) => Array.isArray(item.json?.items) ? item.json.items : [item.json || {}]).filter((event) => event.id || event.summary || event.start);\nif (!events.length) return { json: { ...context, text: '?? No Calendar events matched the requested range.' } };\nconst lines = events.slice(0, 20).map((event, index) => {\n  const start = event.start?.dateTime || event.start?.date || 'Unknown';\n  const end = event.end?.dateTime || event.end?.date || 'Unknown';\n  const meet = event.hangoutLink ? '\\nMeet: ' + event.hangoutLink : '';\n  return (index + 1) + '. ' + (event.summary || '(Untitled)') + '\\n' + start + ' ? ' + end + '\\nEvent ID: ' + (event.id || 'Unavailable') + meet;\n});\nreturn { json: { ...context, text: '?? Calendar events (' + lines.length + ')\\n\\n' + lines.join('\\n\\n') } };\n})(); return [result];"
+      }
+    },
+    {
+      "id": "7094284e-3e16-4488-a4d6-a11ebfa56655",
+      "name": "Send Calendar Results",
+      "webhookId": "66a0b3f4-7b48-4cf7-b563-3a7fc042e6ea",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        -448
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "952d40ce-af42-45d8-a9b4-f630557e9264",
+      "name": "Format Calendar Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        1792,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst context = (() => {\n  try { return $('Validate Matching Calendar Event').first().json; } catch { return $('Resolve Calendar DateTime').first().json; }\n})();\nconst event = $json || {};\nconst meetUrl = event.hangoutLink || event.conferenceData?.entryPoints?.find((entry) => entry.entryPointType === 'video')?.uri || '';\nconst actionText = {\n  calendar_create: 'Calendar event created', calendar_update: 'Calendar event updated',\n  calendar_cancel: 'Calendar event cancelled', calendar_meet: context.params.meet_existing ? 'Google Meet link added' : 'Calendar event with Google Meet created',\n}[context.action] || 'Calendar action completed';\nreturn {\n  json: {\n    success: true,\n    action: context.action,\n    request_id: context.request_id,\n    chat_id: context.chat_id,\n    event_id: event.id || context.params.event_id || '',\n    meet_url: meetUrl,\n    conference_pending: context.action === 'calendar_meet' && !meetUrl,\n    message: '? ' + actionText + (event.summary || context.params.title || context.params.existing_event?.title ? '\\nTitle: ' + (event.summary || context.params.title || context.params.existing_event?.title) : '') + (meetUrl ? '\\nMeet: ' + meetUrl : (context.action === 'calendar_meet' ? '\\nMeet link creation is pending. Check the event shortly.' : '')),\n  },\n};\n"
+      }
+    },
+    {
+      "id": "43357516-67c7-46fc-8759-1154c40960ae",
+      "name": "Calendar Error Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        560
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nlet context = $json || {};\ntry { context = { ...$('Resolve Calendar DateTime').first().json, ...context }; } catch {}\nconst message = context.clarification_message || context.conflict_message || context.error?.message || context.message || 'Calendar operation failed.';\nreturn {\n  json: {\n    success: false,\n    action: context.action || '',\n    request_id: context.request_id || '',\n    chat_id: String(context.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID'),\n    execution_phase: context.execution_phase || 'request',\n    error_message: String(message).slice(0, 1200),\n  },\n};\n"
+      }
+    },
+    {
+      "id": "cae7312d-436e-4429-95e8-7eb81bed54e6",
+      "name": "Calendar Error Is Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        560
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "41ae7008-7c5f-498e-b157-fd39b04d9825",
+              "leftValue": "={{ $json.execution_phase === 'request' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "83b93e91-d543-4343-8a6f-defbcff0dd98",
+      "name": "Send Calendar Error",
+      "webhookId": "65cd4641-6dfd-4a42-b65d-27f36ac9f206",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        608
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ 'Calendar request needs attention: ' + $json.error_message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "47c22b7a-9b87-42db-85d6-18145f17596e",
+      "name": "Return Calendar Read Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        3200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {json:{success:true,status:'completed',result:$('Format Calendar Results').first().json}};"
+      }
+    },
+    {
+      "id": "17c6a54e-5146-441a-93c0-4ea475f875d5",
+      "name": "Return Calendar Pending Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        3312
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $('PendingConfirmations').first().json;\nif (!r.id || !r.request_id || r.status !== 'pending') throw new Error('Saved pending request could not be verified.');\nreturn {json:{status:'confirmation_required',request_id:r.request_id,persisted:true,message:'Saved request awaits Telegram approval.'}};"
+      }
+    },
+    {
+      "id": "8326607e-d3ff-4446-9f22-ac74544c435b",
+      "name": "Return Calendar Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "stopWorkflow",
+      "position": [
+        1300,
+        608
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{success:false,status:'failed',error_code:'CALENDAR_FAILED',error:'Calendar request failed. Inspect this n8n execution for the provider error.'}}];"
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Calendar Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Calendar Parameters": {
+      "main": [
+        [
+          {
+            "node": "Resolve Calendar DateTime",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Calendar DateTime": {
+      "main": [
+        [
+          {
+            "node": "Calendar Parameters Clear?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Parameters Clear?": {
+      "main": [
+        [
+          {
+            "node": "Calendar Action Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Action Router": {
+      "main": [
+        [
+          {
+            "node": "Calendar Read Events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar FreeBusy Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Event Conflicts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find Matching Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find Matching Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meet Uses Existing Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Read Events": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar FreeBusy Check": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Calendar Results": {
+      "main": [
+        [
+          {
+            "node": "Send Calendar Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meet Uses Existing Event?": {
+      "main": [
+        [
+          {
+            "node": "Find Matching Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Event Conflicts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Matching Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Validate Matching Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Matching Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Post Lookup Calendar Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Lookup Calendar Router": {
+      "main": [
+        [
+          {
+            "node": "Check Event Conflicts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approved Calendar Write?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approved Calendar Write?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Event Conflicts": {
+      "main": [
+        [
+          {
+            "node": "Calendar Conflict Query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approved Calendar Write?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Conflict Query": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Calendar Conflicts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Calendar Conflicts": {
+      "main": [
+        [
+          {
+            "node": "Calendar Conflict Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Conflict Found?": {
+      "main": [
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approved Calendar Write?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved Calendar Write?": {
+      "main": [
+        [
+          {
+            "node": "Execute Calendar Write Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Calendar Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Calendar Confirmation": {
+      "main": [
+        [
+          {
+            "node": "PendingConfirmations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PendingConfirmations": {
+      "main": [
+        [
+          {
+            "node": "Send Calendar Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Calendar Write Router": {
+      "main": [
+        [
+          {
+            "node": "Calendar Create Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Update Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Delete Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Meet Existing Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Meet Existing Event?": {
+      "main": [
+        [
+          {
+            "node": "Calendar Add Meet Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Create With Meet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Create Event": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Update Event": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Delete Event": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Create With Meet": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Add Meet Link": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Calendar Outcome": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Calendar Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Error Handler": {
+      "main": [
+        [
+          {
+            "node": "Calendar Error Is Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Error Is Request?": {
+      "main": [
+        [
+          {
+            "node": "Send Calendar Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Send Calendar Results": {
+      "main": [
+        [
+          {
+            "node": "Return Calendar Read Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Calendar Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Return Calendar Pending Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Calendar Error": {
+      "main": [
+        [
+          {
+            "node": "Return Calendar Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timezone": "Asia/Kolkata"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "qvWUl6j0e27tsTS7",
+      "projectId": "n6YpRDf06tN4V8sD",
+      "project": {
+        "id": "n6YpRDf06tN4V8sD",
+        "name": "Muthuraman M <owner@example.invalid>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-10-22T16:23:55.667Z",
+        "updatedAt": "2026-11-10T09:54:58.721Z"
+      },
+      "createdAt": "2026-11-15T16:20:21.951Z",
+      "updatedAt": "2026-11-15T16:20:21.951Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "08aaef73-3207-452a-8241-ee7f49e4f091",
+    "workflowId": "qvWUl6j0e27tsTS7",
+    "nodes": [
+      {
+        "id": "d788f8f7-80f8-4d4b-8e10-de6e94e4d18d",
+        "name": "When Executed by Another Workflow",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          -1408,
+          0
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "ba6e4107-70ee-4172-ae4b-75cf916808ff",
+        "name": "Validate Calendar Parameters",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          -1184,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst input = $json;\nconst action = String(input.action || '');\nif(input.execution_phase==='approved' && (input.status!=='claimed' || !input.request_id)) throw new Error('Claimed approval required');\nif(action==='calendar_meet' && input.params?.calendar_id && input.params.calendar_id!=='primary') throw new Error('Meet creation is restricted to primary calendar');\nconst allowed = ['calendar_read', 'calendar_availability', 'calendar_create', 'calendar_update', 'calendar_cancel', 'calendar_meet'];\nif (!allowed.includes(action)) throw new Error('Unsupported Calendar action.');\nif (!input.params || typeof input.params !== 'object' || Array.isArray(input.params)) throw new Error('Calendar parameters must be an object.');\n\nconst params = { ...input.params };\nconst clean = (value) => typeof value === 'string' ? value.trim() : '';\nfor (const key of ['title', 'description', 'date_expression', 'end_date_expression', 'start_time', 'end_time', 'timezone', 'location', 'calendar_id', 'event_id', 'search_title', 'range']) {\n  if (key in params) params[key] = clean(params[key]);\n}\nparams.timezone = params.timezone || 'Asia/Kolkata';\nparams.calendar_id = params.calendar_id || 'primary';\nparams.calendar_ids = Array.isArray(params.calendar_ids) && params.calendar_ids.length\n  ? params.calendar_ids.map(clean).filter(Boolean)\n  : [params.calendar_id];\nparams.attendees = Array.isArray(params.attendees) ? params.attendees.map(clean).filter(Boolean) : [];\nfor (const attendee of params.attendees) {\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(attendee)) throw new Error('Invalid Calendar attendee: ' + attendee);\n}\nif (params.duration_minutes == null) {\n  delete params.duration_minutes;\n} else {\n  params.duration_minutes = Number(params.duration_minutes);\n  if (!Number.isFinite(params.duration_minutes) || params.duration_minutes <= 0 || params.duration_minutes > 10080) {\n    throw new Error('Calendar duration must be between 1 minute and 7 days.');\n  }\n}\n\nif (action === 'calendar_create' && !params.title) throw new Error('A Calendar event title is required.');\nif (action === 'calendar_update' || action === 'calendar_cancel') {\n  if (!params.event_id && !params.search_title) throw new Error('Provide the Calendar event ID or an event title to find.');\n}\nif (action === 'calendar_meet' && !params.event_id && !params.search_title && !params.title) {\n  throw new Error('Provide an existing event ID/title or a title for a new Meet event.');\n}\n\nreturn {\n  json: {\n    ...input,\n    action,\n    params,\n    execution_phase: input.execution_phase === 'approved' ? 'approved' : 'request',\n    priority: input.priority || 'medium',\n    chat_id: String(input.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID'),\n    request_id: input.request_id || 'calendar-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),\n  },\n};\n"
+        }
+      },
+      {
+        "id": "e517c315-194d-464c-8c35-d49b5e330d28",
+        "name": "Resolve Calendar DateTime",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          -944,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst input = $json;\nconst params = { ...input.params };\nconst DateTime = $now.constructor;\nconst zone = params.timezone || 'Asia/Kolkata';\nconst now = $now.setZone(zone);\nif (!now.isValid) return { json: { ...input, clarification_needed: true, clarification_message: 'The timezone is invalid. Use an IANA timezone such as Asia/Kolkata.' } };\n\nconst clean = (value) => typeof value === 'string' ? value.trim() : '';\nconst weekdays = { monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7 };\n\nfunction parseTime(value) {\n  const text = clean(value).toLowerCase();\n  if (!text) return null;\n  let match = text.match(/^(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)$/i);\n  if (match) {\n    let hour = Number(match[1]);\n    const minute = Number(match[2] || 0);\n    if (hour < 1 || hour > 12 || minute > 59) return null;\n    if (match[3].toLowerCase() === 'pm' && hour !== 12) hour += 12;\n    if (match[3].toLowerCase() === 'am' && hour === 12) hour = 0;\n    return { hour, minute };\n  }\n  match = text.match(/^(\\d{1,2})(?::(\\d{2}))$/);\n  if (!match) return null;\n  const hour = Number(match[1]);\n  const minute = Number(match[2] || 0);\n  return hour <= 23 && minute <= 59 ? { hour, minute } : null;\n}\n\nfunction extractEmbeddedTime(expression) {\n  const match = clean(expression).match(/\\bat\\s+(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)/i);\n  return match ? parseTime(match[1]) : null;\n}\n\nfunction resolveDay(expression) {\n  const text = clean(expression).toLowerCase();\n  if (!text || text === 'today') return now.startOf('day');\n  if (text === 'tomorrow') return now.plus({ days: 1 }).startOf('day');\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) return DateTime.fromISO(text, { zone }).startOf('day');\n  const iso = DateTime.fromISO(text, { zone });\n  if (iso.isValid) return iso.startOf('day');\n  const weekdayMatch = text.match(/^(this|next)\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s+at\\s+.+)?$/i);\n  if (weekdayMatch) {\n    const target = weekdays[weekdayMatch[2].toLowerCase()];\n    let delta = (target - now.weekday + 7) % 7;\n    if (weekdayMatch[1].toLowerCase() === 'next') delta = delta === 0 ? 7 : delta;\n    return now.plus({ days: delta }).startOf('day');\n  }\n  return null;\n}\n\nfunction makeDateTime(day, time) {\n  if (!day || !day.isValid || !time) return null;\n  const value = day.set({ hour: time.hour, minute: time.minute, second: 0, millisecond: 0 });\n  if (!value.isValid || value.hour !== time.hour || value.minute !== time.minute) return null;\n  if (typeof value.getPossibleOffsets === 'function' && value.getPossibleOffsets().length > 1) return { ambiguous: true };\n  return value;\n}\n\nfunction clarification(message) {\n  return { json: { ...input, params, clarification_needed: true, clarification_message: message } };\n}\n\nparams.timezone = zone;\nparams.calendar_id = params.calendar_id || 'primary';\nparams.calendar_ids = Array.isArray(params.calendar_ids) && params.calendar_ids.length ? params.calendar_ids : [params.calendar_id];\n\nconst action = input.action;\nif (input.execution_phase === 'approved' && params.start && params.end) {\n  const start = DateTime.fromISO(params.start, { setZone: true });\n  const end = DateTime.fromISO(params.end, { setZone: true });\n  if (!start.isValid || !end.isValid || end <= start) return clarification('The approved Calendar start or end time is invalid.');\n} else if (action === 'calendar_read') {\n  const range = clean(params.range) || clean(params.date_expression) || 'upcoming';\n  if (range === 'today') {\n    params.time_min = now.startOf('day').toISO();\n    params.time_max = now.endOf('day').toISO();\n  } else if (range === 'tomorrow') {\n    const day = now.plus({ days: 1 });\n    params.time_min = day.startOf('day').toISO();\n    params.time_max = day.endOf('day').toISO();\n  } else if (range === 'next_week' || range === 'next week') {\n    const daysToMonday = ((8 - now.weekday) % 7) || 7;\n    const start = now.plus({ days: daysToMonday }).startOf('day');\n    params.time_min = start.toISO();\n    params.time_max = start.plus({ days: 7 }).toISO();\n  } else if (range === 'date_range') {\n    const start = resolveDay(params.date_expression);\n    const end = resolveDay(params.end_date_expression);\n    if (!start || !end || !start.isValid || !end.isValid || end < start) return clarification('Please provide an unambiguous Calendar date range.');\n    params.time_min = start.startOf('day').toISO();\n    params.time_max = end.endOf('day').toISO();\n  } else if (range === 'upcoming') {\n    params.time_min = now.toISO();\n    params.time_max = now.plus({ days: 7 }).toISO();\n  } else {\n    const day = resolveDay(range);\n    if (!day || !day.isValid) return clarification('I could not resolve the Calendar date. Please use today, tomorrow, next Monday, next week, or YYYY-MM-DD.');\n    params.time_min = day.startOf('day').toISO();\n    params.time_max = day.endOf('day').toISO();\n  }\n  params.limit = Math.max(1, Math.min(50, Math.trunc(Number(params.limit || 10)) || 10));\n} else if (action === 'calendar_availability' || action === 'calendar_create' || (action === 'calendar_meet' && !params.event_id && !params.search_title) || (action === 'calendar_update' && (params.date_expression || params.start_time || params.end_time || params.duration_minutes))) {\n  const day = resolveDay(params.date_expression);\n  if (!day || !day.isValid) return clarification('Please provide an unambiguous event date.');\n  const startTime = parseTime(params.start_time) || extractEmbeddedTime(params.date_expression);\n  if (!startTime) return clarification('Please provide an unambiguous event start time.');\n  const start = makeDateTime(day, startTime);\n  if (!start || start.ambiguous) return clarification('The event start time is invalid or ambiguous in the selected timezone.');\n  let end;\n  if (params.end_time) {\n    const endTime = parseTime(params.end_time);\n    if (!endTime) return clarification('The event end time is invalid.');\n    end = makeDateTime(day, endTime);\n    if (end && !end.ambiguous && end <= start) end = end.plus({ days: 1 });\n  } else if (params.duration_minutes) {\n    end = start.plus({ minutes: Number(params.duration_minutes) });\n  } else {\n    return clarification('Please provide an event end time or duration.');\n  }\n  if (!end || end.ambiguous || !end.isValid || end <= start) return clarification('The event end time is invalid or ambiguous.');\n  if (input.execution_phase !== 'approved' && start <= now && action !== 'calendar_availability') return clarification('The event start time is in the past. Please provide a future time.');\n  params.start = start.toISO();\n  params.end = end.toISO();\n  params.time_min = params.start;\n  params.time_max = params.end;\n  params.has_time_change = action === 'calendar_update';\n}\n\nif (['calendar_update', 'calendar_cancel', 'calendar_meet'].includes(action) && (params.event_id || params.search_title)) {\n  const searchDay = params.date_expression ? resolveDay(params.date_expression) : null;\n  params.search_start = (searchDay && searchDay.isValid ? searchDay.startOf('day') : now.minus({ days: 1 })).toISO();\n  params.search_end = (searchDay && searchDay.isValid ? searchDay.endOf('day') : now.plus({ days: 90 })).toISO();\n}\n\nif (action === 'calendar_update') {\n  const patch = {};\n  if (params.title) patch.summary = params.title;\n  if ('description' in params) patch.description = params.description;\n  if ('location' in params) patch.location = params.location;\n  if (params.start && params.end) {\n    patch.start = { dateTime: params.start, timeZone: zone };\n    patch.end = { dateTime: params.end, timeZone: zone };\n  }\n  if (Array.isArray(params.attendees) && params.attendees.length) patch.attendees = params.attendees.map((email) => ({ email }));\n  params.update_body = patch;\n}\n\nparams.meet_existing = action === 'calendar_meet' && Boolean(params.event_id || params.search_title);\nparams.needs_conflict_check = action === 'calendar_create' || (action === 'calendar_meet' && !params.meet_existing) || (action === 'calendar_update' && Boolean(params.has_time_change));\nparams.conference_request_id = params.conference_request_id || ('n8n-' + input.request_id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80));\n\nreturn { json: { ...input, params, clarification_needed: false } };\n"
+        }
+      },
+      {
+        "id": "3733e6eb-336f-4402-8635-d2a4398e5483",
+        "name": "Calendar Parameters Clear?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -704,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "e1c17e86-9a4b-4fd9-a340-8ba37107a246",
+                "leftValue": "={{ !$json.clarification_needed }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "e4d18cc2-8006-4fde-bea7-be690f0f8a28",
+        "name": "Calendar Action Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          -464,
+          -48
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "676993a0-d0a8-4534-9ff3-7bd7f4a2f0ab",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_read",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Read"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "21464c9a-c482-437f-bfed-bdb2a30c9c0b",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_availability",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Availability"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "e84df843-ebed-4b72-9827-b44edd3caa4f",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_create",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Create"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "6c877e4e-c7ad-4042-a6d5-379205fba9a7",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_update",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Update"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "f07e5e0f-8738-4e6a-b584-103f74a272a7",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_cancel",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Cancel"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "eb175679-d7ae-4fca-86e8-a91a7314cf20",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_meet",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Meet"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "6c041e48-58b3-47e7-8ad3-efc08c5bb24b",
+        "name": "Calendar Read Events",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "alwaysOutputData": true,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -176,
+          -528
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "timeMin",
+                "value": "={{ $json.params.time_min }}"
+              },
+              {
+                "name": "timeMax",
+                "value": "={{ $json.params.time_max }}"
+              },
+              {
+                "name": "maxResults",
+                "value": "={{ $json.params.limit || 10 }}"
+              },
+              {
+                "name": "singleEvents",
+                "value": "true"
+              },
+              {
+                "name": "orderBy",
+                "value": "startTime"
+              },
+              {
+                "name": "timeZone",
+                "value": "Asia/Kolkata"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "00adeea3-a56c-4355-868b-240266ff024d",
+        "name": "Calendar FreeBusy Check",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          -176,
+          -320
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://www.googleapis.com/calendar/v3/freeBusy",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { timeMin: $json.params.start, timeMax: $json.params.end, timeZone: $json.params.timezone, items: $json.params.calendar_ids.map(id => ({ id })) } }}",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "ee5557d9-3291-40c1-b4b8-7f7f80f4616c",
+        "name": "Find Matching Calendar Event",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -176,
+          -48
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events' + ($json.params.event_id ? '/' + encodeURIComponent($json.params.event_id) : '?singleEvents=true&orderBy=startTime&timeMin=' + encodeURIComponent($json.params.search_start) + '&timeMax=' + encodeURIComponent($json.params.search_end) + '&q=' + encodeURIComponent($json.params.search_title || '')) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "1d77647c-77fd-48d6-a933-58f207a815b2",
+        "name": "Validate Matching Calendar Event",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          64,
+          -48
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst context = $('Resolve Calendar DateTime').first().json;\nconst params = { ...context.params };\nconst response = $json || {};\nlet events = [];\nif (Array.isArray(response.items)) events = response.items;\nelse if (response.id) events = [response];\nif (params.search_title) {\n  const wanted = params.search_title.toLowerCase();\n  events = events.filter((event) => String(event.summary || '').toLowerCase().includes(wanted));\n}\nevents = events.filter((event) => event.status !== 'cancelled');\nif (!events.length) throw new Error('No matching Calendar event was found. Please provide the exact event ID or a more specific title/date.');\nif (events.length > 1) {\n  const choices = events.slice(0, 5).map((event) => (event.summary || '(Untitled)') + ' at ' + (event.start?.dateTime || event.start?.date || 'unknown time'));\n  throw new Error('Multiple Calendar events matched. Please clarify using the event ID: ' + choices.join(' | '));\n}\nconst event = events[0];\nif(context.action==='calendar_cancel' && event.extendedProperties?.private?.createdBy!=='personal-ai-n8n') throw new Error('Deletion denied: event was not created by this assistant');\nif(context.execution_phase==='approved' && context.action==='calendar_cancel' && (params.existing_event?.title !== (event.summary||'(Untitled)') || params.existing_event?.start !== (event.start?.dateTime||event.start?.date||''))) throw new Error('Event changed since approval');\nparams.event_id = event.id;\nparams.existing_event = {\n  id: event.id,\n  title: event.summary || '(Untitled)',\n  description: event.description || '',\n  location: event.location || '',\n  start: event.start?.dateTime || event.start?.date || '',\n  end: event.end?.dateTime || event.end?.date || '',\n  attendees: Array.isArray(event.attendees) ? event.attendees.map((item) => item.email).filter(Boolean) : [],\n  meet_url: event.hangoutLink || '',\n};\nreturn { json: { ...context, params } };\n"
+        }
+      },
+      {
+        "id": "e4607590-10b3-4130-a6b4-f013a65f2ea2",
+        "name": "Post Lookup Calendar Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          304,
+          -48
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "9f6519a6-a448-47f2-b069-5b2f8f17bf0f",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_update",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Update"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "dcba44fc-1f9b-4f69-a91f-7c3fdc81852a",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_cancel",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Cancel"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "deb920a3-f8e9-4aac-a995-96bfdf31d5d2",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_meet",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Meet"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "dff7ce1b-37cb-4789-8aaa-a0e9ef93b046",
+        "name": "Meet Uses Existing Event?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -176,
+          288
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "b0710666-b2b8-440d-9136-627fa846846f",
+                "leftValue": "={{ $json.params.meet_existing }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "d25cc0f5-d032-4dad-87d7-fee800cd9487",
+        "name": "Check Event Conflicts",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          560,
+          128
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "47b1b233-d01e-480a-943d-1538c51bf59b",
+                "leftValue": "={{ $json.params.needs_conflict_check }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "ba57e724-ae01-4ec3-86b7-7cdb24e65b19",
+        "name": "Calendar Conflict Query",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          800,
+          48
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events?singleEvents=true&orderBy=startTime&timeMin=' + encodeURIComponent($json.params.start) + '&timeMax=' + encodeURIComponent($json.params.end) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "50b9fbe1-f410-44ff-8e37-206ba6e3d292",
+        "name": "Evaluate Calendar Conflicts",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1040,
+          48
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst context = (() => {\n  try { return $('Validate Matching Calendar Event').first().json; } catch { return $('Resolve Calendar DateTime').first().json; }\n})();\nconst params = context.params;\nconst items = Array.isArray($json.items) ? $json.items : [];\nconst conflicts = items.filter((event) => event.status !== 'cancelled' && event.transparency !== 'transparent' && event.id !== params.event_id);\nreturn {\n  json: {\n    ...context,\n    conflict_found: conflicts.length > 0,\n    conflict_message: conflicts.length ? 'The requested time conflicts with: ' + conflicts.slice(0, 5).map((event) => (event.summary || '(Untitled)') + ' at ' + (event.start?.dateTime || event.start?.date || 'unknown time')).join(' | ') : '',\n  },\n};\n"
+        }
+      },
+      {
+        "id": "3835ec38-b899-4546-a850-7c4068c7cc93",
+        "name": "Calendar Conflict Found?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1280,
+          48
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "35bda877-bc85-4f83-900f-f98f505bcf98",
+                "leftValue": "={{ $json.conflict_found }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "52b2ca4b-d9be-4057-8545-cddaa498ec4c",
+        "name": "Approved Calendar Write?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          800,
+          272
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "1fd69549-ed85-4136-ac13-fddf6d287196",
+                "leftValue": "={{ $json.execution_phase === 'approved' }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "a7c008bd-793a-444f-8a4a-3ae14855d7af",
+        "name": "Prepare Calendar Confirmation",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1040,
+          368
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst input = $json;\nconst p = input.params;\nconst actionLabels = {\n  calendar_create: 'Create event', calendar_update: 'Update event',\n  calendar_cancel: 'Cancel event', calendar_meet: p.meet_existing ? 'Add Google Meet link' : 'Create event with Google Meet',\n};\nconst existing = p.existing_event || {};\nconst title = p.title || existing.title || '(Untitled)';\nconst start = p.start || existing.start || '(unchanged)';\nconst end = p.end || existing.end || '(unchanged)';\nconst attendees = p.attendees?.length ? p.attendees.join(', ') : (existing.attendees?.length ? existing.attendees.join(', ') : 'None');\nconst requestedChange = input.action === 'calendar_update'\n  ? JSON.stringify(p.update_body || {})\n  : input.action === 'calendar_cancel'\n    ? 'Delete/cancel the selected event'\n    : input.action === 'calendar_meet'\n      ? (p.meet_existing ? 'Add Google Meet conferencing to the selected event' : 'Create a new event with Google Meet')\n      : 'Create the event';\n\nreturn {\n  json: {\n    ...input,\n    task: actionLabels[input.action] + ': ' + title,\n    confirmation_text: '?? Calendar confirmation required\\n\\nAction: ' + actionLabels[input.action] + '\\nTitle: ' + title + '\\nStart: ' + start + '\\nEnd: ' + end + '\\nTimezone: ' + p.timezone + '\\nAttendees: ' + attendees + '\\nLocation: ' + (p.location || existing.location || 'None') + '\\nRequested change: ' + requestedChange + '\\n\\nThis approval expires in 15 minutes.',\n  },\n};\n"
+        }
+      },
+      {
+        "id": "95681f1f-9815-40f4-8b18-3be57f57865d",
+        "name": "PendingConfirmations",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1280,
+          368
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "request_id": "={{ $json.request_id }}",
+              "chat_id": "={{ $json.chat_id }}",
+              "task": "={{ $json.task }}",
+              "priority": "={{ $json.priority }}",
+              "status": "pending",
+              "action": "={{ $json.action }}",
+              "params_json": "={{ JSON.stringify($json.params) }}",
+              "expires_at": "={{ $now.setZone('Asia/Kolkata').plus({ minutes: 15 }).toISO() }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "request_id",
+                "displayName": "request_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "task",
+                "displayName": "task",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "priority",
+                "displayName": "priority",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "chat_id",
+                "displayName": "chat_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "action",
+                "displayName": "action",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "params_json",
+                "displayName": "params_json",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "expires_at",
+                "displayName": "expires_at",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5f344078-1426-4942-b509-221b4facd2a6",
+        "name": "Send Calendar Confirmation",
+        "webhookId": "53f9f21a-5eca-4399-9c8d-f6050492e199",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1520,
+          368
+        ],
+        "parameters": {
+          "chatId": "={{ $json.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "={{ String(( $(\"Prepare Calendar Confirmation\").first().json.confirmation_text ) ?? \"\").replace(/&/g,\"&amp;\").replace(/</g,\"&lt;\").replace(/>/g,\"&gt;\") }}",
+          "replyMarkup": "inlineKeyboard",
+          "inlineKeyboard": {
+            "rows": [
+              {
+                "row": {
+                  "buttons": [
+                    {
+                      "text": "✔️ Confirm",
+                      "additionalFields": {
+                        "callback_data": "={{ 'confirm:' + $json.request_id }}"
+                      }
+                    },
+                    {
+                      "text": "✖️ Cancel",
+                      "additionalFields": {
+                        "callback_data": "={{ 'cancel:' + $json.request_id }}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "additionalFields": {
+            "appendAttribution": false,
+            "parse_mode": "HTML"
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "e7e89885-ce7d-45cd-9cb7-dee1c1ffbf19",
+        "name": "Execute Calendar Write Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          1040,
+          192
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "902d5e85-32fa-4e3b-82bb-ba7f4861e2d9",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_create",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Create"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "51488742-c2ad-4b89-90cb-00ebd4c55ee0",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_update",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Update"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "75587c14-d05d-4903-9bd4-681fdf89566b",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_cancel",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Cancel"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "8139c292-2df9-4512-9d76-e9479f416d58",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "calendar_meet",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Meet"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "3ed910da-bf6f-4f6f-a257-169fe2f49060",
+        "name": "Execute Meet Existing Event?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1280,
+          160
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "b5778072-251e-427b-a733-d1fc6513d2f5",
+                "leftValue": "={{ $json.params.meet_existing }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "9122d1c2-fe48-4668-883b-82b8fbc2b26c",
+        "name": "Calendar Create Event",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1520,
+          -128
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events?sendUpdates=none' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ {summary:$json.params.title,description:$json.params.description||\"\",location:$json.params.location||\"\",start:{dateTime:$json.params.start,timeZone:$json.params.timezone},end:{dateTime:$json.params.end,timeZone:$json.params.timezone},attendees:($json.params.attendees||[]).map(email=>({email})),extendedProperties:{private:{createdBy:\"personal-ai-n8n\"}}} }}",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "819a4285-7295-45bc-8632-1a82ef979b8e",
+        "name": "Calendar Update Event",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1520,
+          0
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events/' + encodeURIComponent($json.params.event_id) + '?sendUpdates=none' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.params.update_body }}",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "2411bc08-57ce-4002-a528-3284645a9536",
+        "name": "Calendar Delete Event",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "alwaysOutputData": true,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1520,
+          128
+        ],
+        "parameters": {
+          "method": "DELETE",
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events/' + encodeURIComponent($json.params.event_id) + '?sendUpdates=none' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "4798725e-ed00-4bc0-9e43-7c28874a3503",
+        "name": "Calendar Create With Meet",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1520,
+          240
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events?conferenceDataVersion=1&sendUpdates=none' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { extendedProperties: { private: { createdBy: \"personal-ai-n8n\" } }, summary: $json.params.title, description: $json.params.description || \"\", location: $json.params.location || \"\", start: { dateTime: $json.params.start, timeZone: $json.params.timezone }, end: { dateTime: $json.params.end, timeZone: $json.params.timezone }, attendees: ($json.params.attendees || []).map(email => ({ email })), conferenceData: { createRequest: { requestId: $json.params.conference_request_id, conferenceSolutionKey: { type: \"hangoutsMeet\" } } } } }}",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "5343bb41-1425-45ef-bc31-5fb887d500eb",
+        "name": "Calendar Add Meet Link",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1520,
+          368
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent($json.params.calendar_id) + '/events/' + encodeURIComponent($json.params.event_id) + '?conferenceDataVersion=1&sendUpdates=none' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleCalendarOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { conferenceData: { createRequest: { requestId: $json.params.conference_request_id, conferenceSolutionKey: { type: \"hangoutsMeet\" } } } } }}",
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "vrXPTif5PYFlKcH9",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "id": "0e0eb559-c565-4262-88c1-e34c0bb3e686",
+        "name": "Format Calendar Results",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          112,
+          -512
+        ],
+        "parameters": {
+          "jsCode": "// Ignore the native node's empty success item when its error branch contains a failure.\nfor (const name of [\"Calendar Read Events\",\"Calendar FreeBusy Check\"]) {\n  let errors = [];\n  try { errors = $(name).all(1); } catch {}\n  if (errors.some(item => item.json?.error || item.json?.details?.message)) return [];\n}\nconst $json=$input.first().json; const result=(()=>{\nconst context = $('Resolve Calendar DateTime').first().json;\nif (context.action === 'calendar_availability') {\n  const calendars = $json.calendars || {};\n  const lines = Object.entries(calendars).map(([id, value]) => {\n    const busy = Array.isArray(value.busy) ? value.busy : [];\n    return id + ': ' + (busy.length ? 'Busy (' + busy.map((slot) => slot.start + ' to ' + slot.end).join(', ') + ')' : 'Available');\n  });\n  return { json: { ...context, text: '?? Calendar availability\\n\\n' + (lines.join('\\n') || 'No availability data returned.') } };\n}\nconst events = $input.all().flatMap((item) => Array.isArray(item.json?.items) ? item.json.items : [item.json || {}]).filter((event) => event.id || event.summary || event.start);\nif (!events.length) return { json: { ...context, text: '?? No Calendar events matched the requested range.' } };\nconst lines = events.slice(0, 20).map((event, index) => {\n  const start = event.start?.dateTime || event.start?.date || 'Unknown';\n  const end = event.end?.dateTime || event.end?.date || 'Unknown';\n  const meet = event.hangoutLink ? '\\nMeet: ' + event.hangoutLink : '';\n  return (index + 1) + '. ' + (event.summary || '(Untitled)') + '\\n' + start + ' ? ' + end + '\\nEvent ID: ' + (event.id || 'Unavailable') + meet;\n});\nreturn { json: { ...context, text: '?? Calendar events (' + lines.length + ')\\n\\n' + lines.join('\\n\\n') } };\n})(); return [result];"
+        }
+      },
+      {
+        "id": "7094284e-3e16-4488-a4d6-a11ebfa56655",
+        "name": "Send Calendar Results",
+        "webhookId": "66a0b3f4-7b48-4cf7-b563-3a7fc042e6ea",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          672,
+          -448
+        ],
+        "parameters": {
+          "chatId": "={{ $json.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "={{ $json.text }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "952d40ce-af42-45d8-a9b4-f630557e9264",
+        "name": "Format Calendar Outcome",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          1792,
+          128
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst context = (() => {\n  try { return $('Validate Matching Calendar Event').first().json; } catch { return $('Resolve Calendar DateTime').first().json; }\n})();\nconst event = $json || {};\nconst meetUrl = event.hangoutLink || event.conferenceData?.entryPoints?.find((entry) => entry.entryPointType === 'video')?.uri || '';\nconst actionText = {\n  calendar_create: 'Calendar event created', calendar_update: 'Calendar event updated',\n  calendar_cancel: 'Calendar event cancelled', calendar_meet: context.params.meet_existing ? 'Google Meet link added' : 'Calendar event with Google Meet created',\n}[context.action] || 'Calendar action completed';\nreturn {\n  json: {\n    success: true,\n    action: context.action,\n    request_id: context.request_id,\n    chat_id: context.chat_id,\n    event_id: event.id || context.params.event_id || '',\n    meet_url: meetUrl,\n    conference_pending: context.action === 'calendar_meet' && !meetUrl,\n    message: '? ' + actionText + (event.summary || context.params.title || context.params.existing_event?.title ? '\\nTitle: ' + (event.summary || context.params.title || context.params.existing_event?.title) : '') + (meetUrl ? '\\nMeet: ' + meetUrl : (context.action === 'calendar_meet' ? '\\nMeet link creation is pending. Check the event shortly.' : '')),\n  },\n};\n"
+        }
+      },
+      {
+        "id": "43357516-67c7-46fc-8759-1154c40960ae",
+        "name": "Calendar Error Handler",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          560,
+          560
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nlet context = $json || {};\ntry { context = { ...$('Resolve Calendar DateTime').first().json, ...context }; } catch {}\nconst message = context.clarification_message || context.conflict_message || context.error?.message || context.message || 'Calendar operation failed.';\nreturn {\n  json: {\n    success: false,\n    action: context.action || '',\n    request_id: context.request_id || '',\n    chat_id: String(context.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID'),\n    execution_phase: context.execution_phase || 'request',\n    error_message: String(message).slice(0, 1200),\n  },\n};\n"
+        }
+      },
+      {
+        "id": "cae7312d-436e-4429-95e8-7eb81bed54e6",
+        "name": "Calendar Error Is Request?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          800,
+          560
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "41ae7008-7c5f-498e-b157-fd39b04d9825",
+                "leftValue": "={{ $json.execution_phase === 'request' }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "83b93e91-d543-4343-8a6f-defbcff0dd98",
+        "name": "Send Calendar Error",
+        "webhookId": "65cd4641-6dfd-4a42-b65d-27f36ac9f206",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1040,
+          608
+        ],
+        "parameters": {
+          "chatId": "={{ $json.chat_id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "={{ 'Calendar request needs attention: ' + $json.error_message }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "47c22b7a-9b87-42db-85d6-18145f17596e",
+        "name": "Return Calendar Read Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          800,
+          3200
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "return {json:{success:true,status:'completed',result:$('Format Calendar Results').first().json}};"
+        }
+      },
+      {
+        "id": "17c6a54e-5146-441a-93c0-4ea475f875d5",
+        "name": "Return Calendar Pending Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          800,
+          3312
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const r = $('PendingConfirmations').first().json;\nif (!r.id || !r.request_id || r.status !== 'pending') throw new Error('Saved pending request could not be verified.');\nreturn {json:{status:'confirmation_required',request_id:r.request_id,persisted:true,message:'Saved request awaits Telegram approval.'}};"
+        }
+      },
+      {
+        "id": "8326607e-d3ff-4446-9f22-ac74544c435b",
+        "name": "Return Calendar Failure",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "stopWorkflow",
+        "position": [
+          1300,
+          608
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return [{json:{success:false,status:'failed',error_code:'CALENDAR_FAILED',error:'Calendar request failed. Inspect this n8n execution for the provider error.'}}];"
+        }
+      }
+    ],
+    "connections": {
+      "When Executed by Another Workflow": {
+        "main": [
+          [
+            {
+              "node": "Validate Calendar Parameters",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Calendar Parameters": {
+        "main": [
+          [
+            {
+              "node": "Resolve Calendar DateTime",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Resolve Calendar DateTime": {
+        "main": [
+          [
+            {
+              "node": "Calendar Parameters Clear?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Parameters Clear?": {
+        "main": [
+          [
+            {
+              "node": "Calendar Action Router",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Action Router": {
+        "main": [
+          [
+            {
+              "node": "Calendar Read Events",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar FreeBusy Check",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Check Event Conflicts",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Find Matching Calendar Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Find Matching Calendar Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Meet Uses Existing Event?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Read Events": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar FreeBusy Check": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Calendar Results": {
+        "main": [
+          [
+            {
+              "node": "Send Calendar Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Meet Uses Existing Event?": {
+        "main": [
+          [
+            {
+              "node": "Find Matching Calendar Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Check Event Conflicts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Find Matching Calendar Event": {
+        "main": [
+          [
+            {
+              "node": "Validate Matching Calendar Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Matching Calendar Event": {
+        "main": [
+          [
+            {
+              "node": "Post Lookup Calendar Router",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Post Lookup Calendar Router": {
+        "main": [
+          [
+            {
+              "node": "Check Event Conflicts",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Approved Calendar Write?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Approved Calendar Write?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Event Conflicts": {
+        "main": [
+          [
+            {
+              "node": "Calendar Conflict Query",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Approved Calendar Write?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Conflict Query": {
+        "main": [
+          [
+            {
+              "node": "Evaluate Calendar Conflicts",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Evaluate Calendar Conflicts": {
+        "main": [
+          [
+            {
+              "node": "Calendar Conflict Found?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Conflict Found?": {
+        "main": [
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Approved Calendar Write?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Approved Calendar Write?": {
+        "main": [
+          [
+            {
+              "node": "Execute Calendar Write Router",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Calendar Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Calendar Confirmation": {
+        "main": [
+          [
+            {
+              "node": "PendingConfirmations",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "PendingConfirmations": {
+        "main": [
+          [
+            {
+              "node": "Send Calendar Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Execute Calendar Write Router": {
+        "main": [
+          [
+            {
+              "node": "Calendar Create Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Update Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Delete Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Execute Meet Existing Event?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Execute Meet Existing Event?": {
+        "main": [
+          [
+            {
+              "node": "Calendar Add Meet Link",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Create With Meet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Create Event": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Update Event": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Delete Event": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Create With Meet": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Add Meet Link": {
+        "main": [
+          [
+            {
+              "node": "Format Calendar Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Calendar Outcome": {
+        "main": [
+          [],
+          [
+            {
+              "node": "Calendar Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Error Handler": {
+        "main": [
+          [
+            {
+              "node": "Calendar Error Is Request?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Error Is Request?": {
+        "main": [
+          [
+            {
+              "node": "Send Calendar Error",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Send Calendar Results": {
+        "main": [
+          [
+            {
+              "node": "Return Calendar Read Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Calendar Confirmation": {
+        "main": [
+          [
+            {
+              "node": "Return Calendar Pending Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Calendar Error": {
+        "main": [
+          [
+            {
+              "node": "Return Calendar Failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Muthuraman M",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "createdAt": "2026-11-26T12:26:26.599Z",
+    "updatedAt": "2026-11-26T12:26:26.599Z",
+    "workflowPublishHistory": [
+      {
+        "id": 77,
+        "workflowId": "qvWUl6j0e27tsTS7",
+        "versionId": "08aaef73-3207-452a-8241-ee7f49e4f091",
+        "event": "activated",
+        "userId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-11-26T12:26:45.675Z"
+      }
+    ]
+  }
+}

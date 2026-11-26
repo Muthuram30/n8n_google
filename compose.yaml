@@ -1,0 +1,12 @@
+services:
+  personal-ai-middleware:
+    build: ./middleware
+    image: personal-ai-middleware:setup
+    container_name: personal-ai-middleware
+    env_file: ./middleware/.env
+    restart: unless-stopped
+    networks: [personal-ai-net]
+    # Private container access only. No published port.
+networks:
+  personal-ai-net:
+    external: true

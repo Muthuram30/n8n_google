@@ -1,0 +1,2582 @@
+{
+  "id": "Yw2ByPZ6uOlmQKAF",
+  "name": "Google Classroom - Integration",
+  "description": null,
+  "active": true,
+  "activeVersionId": "ce12099a-cb47-4343-bccf-21f51c43764a",
+  "createdAt": "2026-11-15T16:23:50.5Z",
+  "updatedAt": "2026-11-26T12:26:32.975Z",
+  "isArchived": false,
+  "versionId": "ce12099a-cb47-4343-bccf-21f51c43764a",
+  "versionCounter": 41,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "6a6a9817-5c93-4cd3-8b20-4d94be55af77",
+      "name": "Classroom Private Webhook",
+      "webhookId": "151d6281-b2de-4748-97d8-06d9cef33f50",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -896,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "personal-ai-classroom-v1",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "e6FJwhbWSGO83klJ",
+          "name": "X-Personal-AI-Token"
+        }
+      }
+    },
+    {
+      "id": "8f213dd4-b53c-4c5e-800f-0ae57d387f24",
+      "name": "Validate Classroom Read Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        -656,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst raw = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst action = String(raw.operation || raw.action || '').trim();\nconst allowed = ['classroom_list_courses','classroom_course_details','classroom_coursework','classroom_deadlines','classroom_announcements','classroom_materials','classroom_my_submissions','classroom_upcoming','classroom_overdue','classroom_attachments'];\nif (!allowed.includes(action)) throw new Error('Classroom operation is not read-only or is unsupported.');\nconst params = raw.parameters && typeof raw.parameters === 'object' && !Array.isArray(raw.parameters) ? raw.parameters : {};\nconst courseId = String(params.course_id || '899504033714').trim();\nif (!/^[A-Za-z0-9_-]{1,128}$/.test(courseId)) throw new Error('Course ID is invalid.');\nreturn { json: { action, course_id: courseId, params, session_id: String(raw.session_id || '') } };\n"
+      }
+    },
+    {
+      "id": "7ccf78d2-8c6a-4c16-924b-c4a08233cdb1",
+      "name": "Classroom Read Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -416,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "eececaae-7a96-462b-a884-28a3bd2b51a3",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_list_courses",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "List Courses"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "cc41c1d1-6ee0-4b15-b211-dfd815d56617",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_course_details",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Course Details"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "03cd47d0-b533-44da-9e96-a3ec7f4c13b1",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_coursework",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Coursework"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8f483b96-3840-4a6e-aad3-e06a789d6e32",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_deadlines",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Deadlines"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9490d651-bd67-437b-9e8b-5cbf990fa39c",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_announcements",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Announcements"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "809f4edc-26a2-4d6f-a6c6-6370f484bd6c",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_materials",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Materials"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4125bb08-c7a4-4b91-a9fc-a0ecb3f6294f",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_my_submissions",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "My Submissions"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6318191d-c578-459c-befd-0bc58ed7401f",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_upcoming",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Upcoming"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "c0fea562-d1c6-4a67-85da-1c9f58608d18",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_overdue",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Overdue"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4948f237-f61e-4381-8417-9bf94e1fa7d7",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "classroom_attachments",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Attachments"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f969c08f-cbf9-4d7e-82a1-2aae991ed068",
+      "name": "Classroom List Courses",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        -512
+      ],
+      "parameters": {
+        "url": "https://classroom.googleapis.com/v1/courses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "courseStates",
+              "value": "ACTIVE"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "42377754-2f82-4106-b5a7-79f1c02d698f",
+      "name": "Classroom Course Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        -352
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "afeb121f-97b5-4f3e-aed2-bf1266c1a2b7",
+      "name": "Classroom Coursework",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        -224
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "courseWorkStates",
+              "value": "PUBLISHED"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            },
+            {
+              "name": "orderBy",
+              "value": "dueDate desc"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "392aa199-9993-4f6b-b8a8-92bb96260176",
+      "name": "Classroom Announcements",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        -96
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/announcements' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "announcementStates",
+              "value": "PUBLISHED"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            },
+            {
+              "name": "orderBy",
+              "value": "updateTime desc"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "87757375-b6b3-482a-8273-a083d431410f",
+      "name": "Classroom Materials",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        32
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWorkMaterials' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "courseWorkMaterialStates",
+              "value": "PUBLISHED"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            },
+            {
+              "name": "orderBy",
+              "value": "updateTime desc"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "d3b8aa0c-bf6c-4cd7-9fba-4599f9cea1e6",
+      "name": "Classroom My Submissions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        176
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork/-/studentSubmissions' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "userId",
+              "value": "me"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "3fca9d1e-215e-462a-bea5-879937b83f27",
+      "name": "Classroom Coursework For Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -80,
+        352
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "courseWorkStates",
+              "value": "PUBLISHED"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "ff9d8456-a78f-4bd0-9300-7569362b966d",
+      "name": "Classroom Submissions For Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        128,
+        288
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($('Validate Classroom Read Request').first().json.course_id) + '/courseWork/-/studentSubmissions' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "userId",
+              "value": "me"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "66a908bc-fd63-4b94-907a-4812c39eaca9",
+      "name": "Analyze Classroom Assignment Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        288
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Validate Classroom Read Request').first().json;\nconst work = $('Classroom Coursework For Status').first().json.courseWork || [];\nconst submissions = $json.studentSubmissions || [];\nconst byWork = new Map(submissions.map(s => [String(s.courseWorkId), s]));\nconst now = Date.now();\nconst toDue = (item) => { if (!item.dueDate) return null; const t = item.dueTime || { hours: 23, minutes: 59 }; return new Date(Date.UTC(item.dueDate.year, item.dueDate.month - 1, item.dueDate.day, t.hours || 0, t.minutes || 0)).getTime(); };\nconst rows = work.map(item => { const due = toDue(item); const sub = byWork.get(String(item.id)); return { id: item.id, title: item.title, due: due ? new Date(due).toISOString() : null, submission_state: sub?.state || 'NEW', late: sub?.late === true, alternateLink: item.alternateLink || null, overdue: Boolean(due && due < now && !['TURNED_IN','RETURNED'].includes(sub?.state)), upcoming: Boolean(due && due >= now) }; });\nconst filtered = req.action === 'classroom_overdue' ? rows.filter(x => x.overdue) : req.action === 'classroom_upcoming' ? rows.filter(x => x.upcoming) : rows;\nreturn { json: { success: true, action: req.action, course_id: req.course_id, assignments: filtered } };\n"
+      }
+    },
+    {
+      "id": "5949ebbd-bc8b-4609-84b8-4c7591a50041",
+      "name": "Classroom Coursework Attachments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -64,
+        528
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "courseWorkStates",
+              "value": "PUBLISHED"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "2805304e-707c-48ec-a9a8-2941e0b43807",
+      "name": "Classroom Materials Attachments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        128,
+        432
+      ],
+      "parameters": {
+        "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($('Validate Classroom Read Request').first().json.course_id) + '/courseWorkMaterials' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "courseWorkMaterialStates",
+              "value": "PUBLISHED"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "tSoGpHdp8A8WdmS1",
+          "name": "Google Classroom - Read Only"
+        }
+      }
+    },
+    {
+      "id": "79aab9d2-60ec-4b05-8666-8aba02c36bab",
+      "name": "Extract Classroom Drive Attachments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        432
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst req = $('Validate Classroom Read Request').first().json;\nconst work = $('Classroom Coursework Attachments').first().json.courseWork || [];\nconst materials = $input.first().json.courseWorkMaterial || [];\nconst found = [];\nfor (const owner of [...work, ...materials]) for (const material of owner.materials || []) {\n  const drive = material.driveFile?.driveFile;\n  if (drive?.id && /^[A-Za-z0-9_-]{1,256}$/.test(drive.id)) found.push({ json: { action: req.action, course_id: req.course_id, attachment_id: drive.id, title: drive.title || owner.title || 'Classroom attachment', alternateLink: drive.alternateLink || null } });\n}\nreturn found.length ? found : [{ json: { action: req.action, course_id: req.course_id, no_attachments: true } }];\n"
+      }
+    },
+    {
+      "id": "83e92470-08e3-411e-9ce4-3cf942f6493c",
+      "name": "Classroom Attachments Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        608,
+        432
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4e9cfef7-299d-4fa8-8e88-05763c16db5d",
+              "leftValue": "={{ $json.no_attachments !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5a8e8764-dc90-4a4d-86de-d9ff07614685",
+      "name": "Read Classroom Drive Attachment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        848,
+        368
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.attachment_id) }}",
+        "authentication": "predefinedCredentialType",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "alt",
+              "value": "media"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 60000
+        },
+        "nodeCredentialType": "googleOAuth2Api"
+      },
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "hRca3ZOzOPWqKBXK",
+          "name": "Classroom Attachments - Drive Read Only"
+        }
+      }
+    },
+    {
+      "id": "de191b0b-240a-42be-8017-b724a56f7c82",
+      "name": "Format Classroom Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Validate Classroom Read Request').first().json;\nreturn { json: { success: true, action: req.action, course_id: req.course_id, result: $json }, binary: $binary };\n"
+      }
+    },
+    {
+      "id": "fec76704-27ac-4862-9a6d-ca567951af09",
+      "name": "Classroom Error Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        528
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = $json || {};\nconst raw = String(input.details?.message || input.error?.message || (typeof input.error === 'string' ? input.error : '') || input.message || '');\nconst credential = /refresh token|reconnect|invalid_grant|OAuth access token expired/i.test(raw);\nconst status = Number(input.details?.httpCode || input.error?.httpCode);\nreturn {json:{success:false,status:'failed',error_code:credential?'OAUTH_RECONNECT_REQUIRED':'CLASSROOM_READ_FAILED',http_status:Number.isInteger(status)&&status>=400&&status<=599?status:null,error:credential?'Reconnect Google Classroom - Read Only with offline access.':'Classroom read failed. Inspect this execution for provider details.',read_only:true}};"
+      }
+    },
+    {
+      "id": "d33f8976-42fd-4e2f-9651-148d35dea41a",
+      "name": "Verify Classroom Attachment Provenance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "stopWorkflow",
+      "position": [
+        800,
+        1900
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req=$('Validate Classroom Read Request').first().json;\nconst work=$('Classroom Coursework Attachments').first().json.courseWork||[];\nconst materials=$('Classroom Materials Attachments').first().json.courseWorkMaterial||[];\nconst allowed=new Set([...work,...materials].flatMap(x=>(x.materials||[]).map(m=>m.driveFile?.driveFile?.id)).filter(Boolean));\nif($json.course_id!==req.course_id || !allowed.has($json.attachment_id)) throw new Error('Attachment has no fetched Classroom provenance');\nreturn {json:$json};\n"
+      }
+    }
+  ],
+  "connections": {
+    "Classroom Private Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Classroom Read Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Classroom Read Request": {
+      "main": [
+        [
+          {
+            "node": "Classroom Read Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Read Router": {
+      "main": [
+        [
+          {
+            "node": "Classroom List Courses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Course Details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Coursework",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Coursework",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Announcements",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Materials",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom My Submissions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Coursework For Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Coursework For Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Coursework Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom List Courses": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Course Details": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Coursework": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Announcements": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Materials": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom My Submissions": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Coursework For Status": {
+      "main": [
+        [
+          {
+            "node": "Classroom Submissions For Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Submissions For Status": {
+      "main": [
+        [
+          {
+            "node": "Analyze Classroom Assignment Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Coursework Attachments": {
+      "main": [
+        [
+          {
+            "node": "Classroom Materials Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Materials Attachments": {
+      "main": [
+        [
+          {
+            "node": "Extract Classroom Drive Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Classroom Drive Attachments": {
+      "main": [
+        [
+          {
+            "node": "Classroom Attachments Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classroom Attachments Found?": {
+      "main": [
+        [
+          {
+            "node": "Verify Classroom Attachment Provenance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Classroom Drive Attachment": {
+      "main": [
+        [
+          {
+            "node": "Format Classroom Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classroom Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Classroom Attachment Provenance": {
+      "main": [
+        [
+          {
+            "node": "Read Classroom Drive Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timezone": "Asia/Kolkata"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "Yw2ByPZ6uOlmQKAF",
+      "projectId": "n6YpRDf06tN4V8sD",
+      "project": {
+        "id": "n6YpRDf06tN4V8sD",
+        "name": "Muthuraman M <owner@example.invalid>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-10-22T16:23:55.667Z",
+        "updatedAt": "2026-11-10T09:54:58.721Z"
+      },
+      "createdAt": "2026-11-15T16:23:50.503Z",
+      "updatedAt": "2026-11-15T16:23:50.503Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "ce12099a-cb47-4343-bccf-21f51c43764a",
+    "workflowId": "Yw2ByPZ6uOlmQKAF",
+    "nodes": [
+      {
+        "id": "6a6a9817-5c93-4cd3-8b20-4d94be55af77",
+        "name": "Classroom Private Webhook",
+        "webhookId": "151d6281-b2de-4748-97d8-06d9cef33f50",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          -896,
+          0
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "personal-ai-classroom-v1",
+          "authentication": "headerAuth",
+          "responseMode": "lastNode",
+          "options": {}
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "e6FJwhbWSGO83klJ",
+            "name": "X-Personal-AI-Token"
+          }
+        }
+      },
+      {
+        "id": "8f213dd4-b53c-4c5e-800f-0ae57d387f24",
+        "name": "Validate Classroom Read Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          -656,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst raw = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst action = String(raw.operation || raw.action || '').trim();\nconst allowed = ['classroom_list_courses','classroom_course_details','classroom_coursework','classroom_deadlines','classroom_announcements','classroom_materials','classroom_my_submissions','classroom_upcoming','classroom_overdue','classroom_attachments'];\nif (!allowed.includes(action)) throw new Error('Classroom operation is not read-only or is unsupported.');\nconst params = raw.parameters && typeof raw.parameters === 'object' && !Array.isArray(raw.parameters) ? raw.parameters : {};\nconst courseId = String(params.course_id || '899504033714').trim();\nif (!/^[A-Za-z0-9_-]{1,128}$/.test(courseId)) throw new Error('Course ID is invalid.');\nreturn { json: { action, course_id: courseId, params, session_id: String(raw.session_id || '') } };\n"
+        }
+      },
+      {
+        "id": "7ccf78d2-8c6a-4c16-924b-c4a08233cdb1",
+        "name": "Classroom Read Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          -416,
+          0
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "eececaae-7a96-462b-a884-28a3bd2b51a3",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_list_courses",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "List Courses"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "cc41c1d1-6ee0-4b15-b211-dfd815d56617",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_course_details",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Course Details"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "03cd47d0-b533-44da-9e96-a3ec7f4c13b1",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_coursework",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Coursework"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "8f483b96-3840-4a6e-aad3-e06a789d6e32",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_deadlines",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Deadlines"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "9490d651-bd67-437b-9e8b-5cbf990fa39c",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_announcements",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Announcements"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "809f4edc-26a2-4d6f-a6c6-6370f484bd6c",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_materials",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Materials"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "4125bb08-c7a4-4b91-a9fc-a0ecb3f6294f",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_my_submissions",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "My Submissions"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "6318191d-c578-459c-befd-0bc58ed7401f",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_upcoming",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Upcoming"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "c0fea562-d1c6-4a67-85da-1c9f58608d18",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_overdue",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Overdue"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "4948f237-f61e-4381-8417-9bf94e1fa7d7",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "classroom_attachments",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Attachments"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "f969c08f-cbf9-4d7e-82a1-2aae991ed068",
+        "name": "Classroom List Courses",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          -512
+        ],
+        "parameters": {
+          "url": "https://classroom.googleapis.com/v1/courses",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "courseStates",
+                "value": "ACTIVE"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "42377754-2f82-4106-b5a7-79f1c02d698f",
+        "name": "Classroom Course Details",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          -352
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "afeb121f-97b5-4f3e-aed2-bf1266c1a2b7",
+        "name": "Classroom Coursework",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          -224
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "courseWorkStates",
+                "value": "PUBLISHED"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              },
+              {
+                "name": "orderBy",
+                "value": "dueDate desc"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "392aa199-9993-4f6b-b8a8-92bb96260176",
+        "name": "Classroom Announcements",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          -96
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/announcements' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "announcementStates",
+                "value": "PUBLISHED"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              },
+              {
+                "name": "orderBy",
+                "value": "updateTime desc"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "87757375-b6b3-482a-8273-a083d431410f",
+        "name": "Classroom Materials",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          32
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWorkMaterials' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "courseWorkMaterialStates",
+                "value": "PUBLISHED"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              },
+              {
+                "name": "orderBy",
+                "value": "updateTime desc"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "d3b8aa0c-bf6c-4cd7-9fba-4599f9cea1e6",
+        "name": "Classroom My Submissions",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          176
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork/-/studentSubmissions' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "userId",
+                "value": "me"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "3fca9d1e-215e-462a-bea5-879937b83f27",
+        "name": "Classroom Coursework For Status",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -80,
+          352
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "courseWorkStates",
+                "value": "PUBLISHED"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "ff9d8456-a78f-4bd0-9300-7569362b966d",
+        "name": "Classroom Submissions For Status",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          128,
+          288
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($('Validate Classroom Read Request').first().json.course_id) + '/courseWork/-/studentSubmissions' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "userId",
+                "value": "me"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "66a908bc-fd63-4b94-907a-4812c39eaca9",
+        "name": "Analyze Classroom Assignment Status",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          368,
+          288
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Validate Classroom Read Request').first().json;\nconst work = $('Classroom Coursework For Status').first().json.courseWork || [];\nconst submissions = $json.studentSubmissions || [];\nconst byWork = new Map(submissions.map(s => [String(s.courseWorkId), s]));\nconst now = Date.now();\nconst toDue = (item) => { if (!item.dueDate) return null; const t = item.dueTime || { hours: 23, minutes: 59 }; return new Date(Date.UTC(item.dueDate.year, item.dueDate.month - 1, item.dueDate.day, t.hours || 0, t.minutes || 0)).getTime(); };\nconst rows = work.map(item => { const due = toDue(item); const sub = byWork.get(String(item.id)); return { id: item.id, title: item.title, due: due ? new Date(due).toISOString() : null, submission_state: sub?.state || 'NEW', late: sub?.late === true, alternateLink: item.alternateLink || null, overdue: Boolean(due && due < now && !['TURNED_IN','RETURNED'].includes(sub?.state)), upcoming: Boolean(due && due >= now) }; });\nconst filtered = req.action === 'classroom_overdue' ? rows.filter(x => x.overdue) : req.action === 'classroom_upcoming' ? rows.filter(x => x.upcoming) : rows;\nreturn { json: { success: true, action: req.action, course_id: req.course_id, assignments: filtered } };\n"
+        }
+      },
+      {
+        "id": "5949ebbd-bc8b-4609-84b8-4c7591a50041",
+        "name": "Classroom Coursework Attachments",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -64,
+          528
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($json.course_id) + '/courseWork' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "courseWorkStates",
+                "value": "PUBLISHED"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "2805304e-707c-48ec-a9a8-2941e0b43807",
+        "name": "Classroom Materials Attachments",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          128,
+          432
+        ],
+        "parameters": {
+          "url": "={{ 'https://classroom.googleapis.com/v1/courses/' + encodeURIComponent($('Validate Classroom Read Request').first().json.course_id) + '/courseWorkMaterials' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "oAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "courseWorkMaterialStates",
+                "value": "PUBLISHED"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "oAuth2Api": {
+            "id": "tSoGpHdp8A8WdmS1",
+            "name": "Google Classroom - Read Only"
+          }
+        }
+      },
+      {
+        "id": "79aab9d2-60ec-4b05-8666-8aba02c36bab",
+        "name": "Extract Classroom Drive Attachments",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          368,
+          432
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "\nconst req = $('Validate Classroom Read Request').first().json;\nconst work = $('Classroom Coursework Attachments').first().json.courseWork || [];\nconst materials = $input.first().json.courseWorkMaterial || [];\nconst found = [];\nfor (const owner of [...work, ...materials]) for (const material of owner.materials || []) {\n  const drive = material.driveFile?.driveFile;\n  if (drive?.id && /^[A-Za-z0-9_-]{1,256}$/.test(drive.id)) found.push({ json: { action: req.action, course_id: req.course_id, attachment_id: drive.id, title: drive.title || owner.title || 'Classroom attachment', alternateLink: drive.alternateLink || null } });\n}\nreturn found.length ? found : [{ json: { action: req.action, course_id: req.course_id, no_attachments: true } }];\n"
+        }
+      },
+      {
+        "id": "83e92470-08e3-411e-9ce4-3cf942f6493c",
+        "name": "Classroom Attachments Found?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          608,
+          432
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "4e9cfef7-299d-4fa8-8e88-05763c16db5d",
+                "leftValue": "={{ $json.no_attachments !== true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5a8e8764-dc90-4a4d-86de-d9ff07614685",
+        "name": "Read Classroom Drive Attachment",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          848,
+          368
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.attachment_id) }}",
+          "authentication": "predefinedCredentialType",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "alt",
+                "value": "media"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            },
+            "timeout": 60000
+          },
+          "nodeCredentialType": "googleOAuth2Api"
+        },
+        "credentials": {
+          "googleOAuth2Api": {
+            "id": "hRca3ZOzOPWqKBXK",
+            "name": "Classroom Attachments - Drive Read Only"
+          }
+        }
+      },
+      {
+        "id": "de191b0b-240a-42be-8017-b724a56f7c82",
+        "name": "Format Classroom Results",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1088,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Validate Classroom Read Request').first().json;\nreturn { json: { success: true, action: req.action, course_id: req.course_id, result: $json }, binary: $binary };\n"
+        }
+      },
+      {
+        "id": "fec76704-27ac-4862-9a6d-ca567951af09",
+        "name": "Classroom Error Handler",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1088,
+          528
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const input = $json || {};\nconst raw = String(input.details?.message || input.error?.message || (typeof input.error === 'string' ? input.error : '') || input.message || '');\nconst credential = /refresh token|reconnect|invalid_grant|OAuth access token expired/i.test(raw);\nconst status = Number(input.details?.httpCode || input.error?.httpCode);\nreturn {json:{success:false,status:'failed',error_code:credential?'OAUTH_RECONNECT_REQUIRED':'CLASSROOM_READ_FAILED',http_status:Number.isInteger(status)&&status>=400&&status<=599?status:null,error:credential?'Reconnect Google Classroom - Read Only with offline access.':'Classroom read failed. Inspect this execution for provider details.',read_only:true}};"
+        }
+      },
+      {
+        "id": "d33f8976-42fd-4e2f-9651-148d35dea41a",
+        "name": "Verify Classroom Attachment Provenance",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "stopWorkflow",
+        "position": [
+          800,
+          1900
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req=$('Validate Classroom Read Request').first().json;\nconst work=$('Classroom Coursework Attachments').first().json.courseWork||[];\nconst materials=$('Classroom Materials Attachments').first().json.courseWorkMaterial||[];\nconst allowed=new Set([...work,...materials].flatMap(x=>(x.materials||[]).map(m=>m.driveFile?.driveFile?.id)).filter(Boolean));\nif($json.course_id!==req.course_id || !allowed.has($json.attachment_id)) throw new Error('Attachment has no fetched Classroom provenance');\nreturn {json:$json};\n"
+        }
+      }
+    ],
+    "connections": {
+      "Classroom Private Webhook": {
+        "main": [
+          [
+            {
+              "node": "Validate Classroom Read Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Classroom Read Request": {
+        "main": [
+          [
+            {
+              "node": "Classroom Read Router",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Read Router": {
+        "main": [
+          [
+            {
+              "node": "Classroom List Courses",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Course Details",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Coursework",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Coursework",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Announcements",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Materials",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom My Submissions",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Coursework For Status",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Coursework For Status",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Coursework Attachments",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom List Courses": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Course Details": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Coursework": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Announcements": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Materials": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom My Submissions": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Coursework For Status": {
+        "main": [
+          [
+            {
+              "node": "Classroom Submissions For Status",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Submissions For Status": {
+        "main": [
+          [
+            {
+              "node": "Analyze Classroom Assignment Status",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Coursework Attachments": {
+        "main": [
+          [
+            {
+              "node": "Classroom Materials Attachments",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Materials Attachments": {
+        "main": [
+          [
+            {
+              "node": "Extract Classroom Drive Attachments",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract Classroom Drive Attachments": {
+        "main": [
+          [
+            {
+              "node": "Classroom Attachments Found?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classroom Attachments Found?": {
+        "main": [
+          [
+            {
+              "node": "Verify Classroom Attachment Provenance",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Classroom Drive Attachment": {
+        "main": [
+          [
+            {
+              "node": "Format Classroom Results",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Classroom Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verify Classroom Attachment Provenance": {
+        "main": [
+          [
+            {
+              "node": "Read Classroom Drive Attachment",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Muthuraman M",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "createdAt": "2026-11-26T12:26:32.976Z",
+    "updatedAt": "2026-11-26T12:26:32.976Z",
+    "workflowPublishHistory": [
+      {
+        "id": 79,
+        "workflowId": "Yw2ByPZ6uOlmQKAF",
+        "versionId": "ce12099a-cb47-4343-bccf-21f51c43764a",
+        "event": "activated",
+        "userId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-11-26T12:26:51.931Z"
+      }
+    ]
+  }
+}

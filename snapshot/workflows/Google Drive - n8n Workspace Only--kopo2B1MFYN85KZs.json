@@ -1,0 +1,3892 @@
+{
+  "id": "kopo2B1MFYN85KZs",
+  "name": "Google Drive - n8n Workspace Only",
+  "description": null,
+  "active": true,
+  "activeVersionId": "64dafcb0-3f0b-408c-96b5-a8147ad72d7c",
+  "createdAt": "2026-11-15T16:24:11.9Z",
+  "updatedAt": "2026-11-26T12:05:04.629Z",
+  "isArchived": false,
+  "versionId": "64dafcb0-3f0b-408c-96b5-a8147ad72d7c",
+  "versionCounter": 40,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "53f3d86b-21bc-4fe3-a8f3-b431b8e1464d",
+      "name": "Drive Private Webhook",
+      "webhookId": "bb752d3f-1b4f-4d4b-9d90-d397ac713c37",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1104,
+        -224
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "personal-ai-drive-v1",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "e6FJwhbWSGO83klJ",
+          "name": "X-Personal-AI-Token"
+        }
+      }
+    },
+    {
+      "id": "5dc80132-6701-4201-b761-b3cb1f95afb5",
+      "name": "Drive Approved Subworkflow Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1104,
+        128
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "23cdb535-dc47-40fb-bb09-284af111b821",
+      "name": "Drive Security Configuration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -864,
+        -48
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst TRUSTED_ROOT_ID = 'CONFIGURE_N8N_DRIVE_ROOT_FOLDER_ID';\nconst TRUSTED_TELEGRAM_CHAT_ID = \"CONFIGURE_TELEGRAM_CHAT_ID\";\nreturn { json: { ...$json, _security: { trusted_root_id: TRUSTED_ROOT_ID, trusted_chat_id: TRUSTED_TELEGRAM_CHAT_ID } }, binary: $binary };\n"
+      }
+    },
+    {
+      "id": "c9d864e1-69c7-4f86-9247-24c25083ddb4",
+      "name": "Validate Drive Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        -624,
+        -48
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst raw = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst security = $json._security || {};\nif (!security.trusted_root_id || security.trusted_root_id.startsWith('CONFIGURE_')) throw new Error('Trusted Drive root folder ID is not configured.');\nconst action = String(raw.operation || raw.action || '').trim();\nconst allowed = ['drive_list','drive_download','drive_upload','drive_create_folder','drive_edit','drive_rename','drive_delete','drive_move'];\nif (!allowed.includes(action)) throw new Error('Drive operation is not permitted.');\nconst params = raw.parameters && typeof raw.parameters === 'object' && !Array.isArray(raw.parameters) ? raw.parameters : (raw.params || {});\nconst cleanId = (value, label) => { const text = String(value || '').trim(); if (!text || !/^[A-Za-z0-9_-]{1,256}$/.test(text)) throw new Error(label + ' is invalid.'); return text; };\nconst write = ['drive_upload','drive_create_folder','drive_edit','drive_rename','drive_delete','drive_move'].includes(action);\nlet targetId;\nif (action === 'drive_list') targetId = params.folder_id ? cleanId(params.folder_id, 'Folder ID') : security.trusted_root_id;\nelse if (['drive_upload','drive_create_folder'].includes(action)) targetId = params.folder_id ? cleanId(params.folder_id, 'Parent folder ID') : security.trusted_root_id;\nelse targetId = cleanId(params.file_id, 'File ID');\nif (write && targetId === security.trusted_root_id && !['drive_upload','drive_create_folder'].includes(action)) throw new Error('The trusted root folder itself cannot be modified or deleted.');\nif (['drive_upload','drive_create_folder','drive_rename'].includes(action)) {\n  if (typeof params.name !== 'string' || !params.name.trim() || params.name.length > 255 || /[\\/]/.test(params.name)) throw new Error('A safe file or folder name is required.');\n}\nif (['drive_upload','drive_edit'].includes(action)) {\n  if (typeof params.content_base64 !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(params.content_base64)) throw new Error('Base64 file content is required.');\n  if (params.content_base64.length > 7000000) throw new Error('File content exceeds the 5 MB development limit.');\n}\nif(action==='drive_move') { params.destination_folder_id=cleanId(params.destination_folder_id,'Destination folder'); if(params.destination_folder_id===targetId) throw new Error('Cannot move an item into itself'); }\nconst approved = raw.execution_phase === 'approved' && raw.status === 'claimed' && typeof raw.request_id === 'string' && raw.request_id.length >= 8;\nreturn { json: { action, params, target_id: targetId, trusted_root_id: security.trusted_root_id, trusted_chat_id: String(security.trusted_chat_id), write, approved, request_id: raw.request_id || '', session_id: String(raw.session_id || '') }, binary: $binary };\n"
+      }
+    },
+    {
+      "id": "ba2b0dc7-fbef-4024-a23e-089cf29f1784",
+      "name": "Get Drive Target Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        -352,
+        -64
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,mimeType,parents,trashed,driveId,capabilities"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "a5c9729d-25b9-48e7-b760-54b30f9ec3e7",
+      "name": "Initialize Drive Ancestry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        -80
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nconst meta = $json;\nif (!meta.id || meta.trashed === true) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'Target does not exist or is trashed.' } };\nif (meta.id === req.trusted_root_id) { if (meta.name !== 'n8n' || meta.mimeType !== 'application/vnd.google-apps.folder' || !Array.isArray(meta.parents) || meta.parents.length !== 1) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'The trusted root is not the expected n8n folder.' } }; return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'allowed', visited: [meta.id], depth: 0 } }; }\nconst parents = Array.isArray(meta.parents) ? meta.parents : [];\nif (parents.length !== 1) return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'denied', denial_reason: 'Target ancestry is missing or ambiguous.' } };\nreturn { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'continue', current_parent_id: parents[0], visited: [meta.id], depth: 0 } };\n"
+      }
+    },
+    {
+      "id": "eecd95b7-e195-4019-b681-339b3f1214cb",
+      "name": "Drive Ancestry Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        128,
+        -96
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "053590ac-fcf4-4bd5-8743-bf970ba38ca9",
+                    "leftValue": "={{ $json.ancestry_decision }}",
+                    "rightValue": "allowed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Allowed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "75b08647-40c2-48ac-bcfc-412fc4ebd4b9",
+                    "leftValue": "={{ $json.ancestry_decision }}",
+                    "rightValue": "continue",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Continue"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "71f6b0b8-e537-4eac-a3df-1ea02d11fafc",
+                    "leftValue": "={{ $json.ancestry_decision }}",
+                    "rightValue": "denied",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Denied"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7f0a1b3e-e050-428c-97f8-b1a12e9dcafb",
+      "name": "Get Drive Parent Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        128,
+        224
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.current_parent_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,mimeType,parents,trashed,driveId"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "281c15ab-62de-4b96-99a5-1df7b344abae",
+      "name": "Evaluate Drive Parent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst state = $('Drive Ancestry Decision').item.json;\nconst parent = $json;\nconst visited = Array.isArray(state.visited) ? [...state.visited] : [];\nif (!parent.id || parent.trashed === true || visited.includes(parent.id)) return { json: { ...state, ancestry_decision: 'denied', denial_reason: 'Parent chain is invalid or cyclic.' } };\nvisited.push(parent.id);\nif (typeof parent.name !== 'string' || !parent.name) throw new Error('Parent name unavailable');\nstate.path_segments = [parent.name, ...(state.path_segments || [])];\nconst depth = Number(state.depth || 0) + 1;\nif (depth > 50) return { json: { ...state, visited, depth, ancestry_decision: 'denied', denial_reason: 'Parent chain exceeded the safety limit.' } };\nif (parent.id === state.trusted_root_id) { if (parent.name !== 'n8n' || parent.mimeType !== 'application/vnd.google-apps.folder' || !Array.isArray(parent.parents) || parent.parents.length !== 1) return { json: { ...state, visited, depth, ancestry_decision: 'denied', denial_reason: 'The trusted root is not the expected n8n folder.' } }; return { json: { ...state, visited, depth, ancestry_decision: 'allowed' } }; }\nconst parents = Array.isArray(parent.parents) ? parent.parents : [];\nif (parents.length !== 1) return { json: { ...state, visited, depth, ancestry_decision: 'denied', denial_reason: 'Trusted root was not found in the parent chain.' } };\nreturn { json: { ...state, visited, depth, current_parent_id: parents[0], ancestry_decision: 'continue' } };\n"
+      }
+    },
+    {
+      "id": "53c30e53-2ccd-416b-bcef-0039f237f9f9",
+      "name": "Classify Drive Route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -80
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst action = $json.action;\nconst route = action === 'drive_list' ? 'list' : action === 'drive_download' ? 'download' : 'write';\nreturn { json: { ...$json, route } };\n"
+      }
+    },
+    {
+      "id": "3973330b-4c9f-4d45-9ee1-772c3dab86d3",
+      "name": "Drive Read or Write Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        608,
+        -80
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "1ef081a7-4340-42c3-9fbf-e78e361ae1be",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "list",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "List"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "846dad80-e697-4806-a0dc-f8c3c7306d45",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "download",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Download"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b3e24fe9-f24a-4bcd-8160-e59af0ca18d4",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "write",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Write"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8f062da0-fe3a-47e5-851e-82b2005dd8d1",
+      "name": "List Authorized Drive Children",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        848,
+        -288
+      ],
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ \"'\" + $json.target_id + \"' in parents and trashed = false\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name,mimeType,parents,modifiedTime,size,webViewLink),nextPageToken"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "2ec1454b-f7f1-4548-befb-172516f9ece5",
+      "name": "Download Authorized Drive File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "position": [
+        848,
+        -128
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "alt",
+              "value": "media"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "eb9e3228-7d93-4276-bfff-e267cad419c2",
+      "name": "Approved Drive Write?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        848,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b9e0a0b2-925b-44f2-b1b1-38595bb5f258",
+              "leftValue": "={{ $json.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0856066c-3b35-405e-8dc4-f068076de3db",
+      "name": "Prepare Drive Confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        544
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $json;\nconst requestId = 'drive-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);\nconst expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();\nif (req.ancestry_decision !== 'allowed' || !req.target_metadata?.name || !Array.isArray(req.path_segments) || req.path_segments[0] !== 'n8n') throw new Error('Verified Drive path unavailable.');\nconst p = { ...(req.params || {}), verified_name: req.target_metadata.name, verified_path: req.path_segments.join('/') };\nconst details = [\n  'Action: ' + req.action,\n  p.from_path ? 'From: '+p.from_path : '',\n  p.to_path ? 'To: '+p.to_path : '',\n  'Verified name: ' + p.verified_name,\n  'Verified path: ' + p.verified_path,\n  p.name ? 'Name: ' + p.name : '',\n  p.file_id ? 'File ID: ' + p.file_id : '',\n  p.folder_id ? 'Folder ID: ' + p.folder_id : 'Folder: trusted n8n root',\n].filter(Boolean).join('\\n');\nreturn { json: { request_id: requestId, chat_id: req.trusted_chat_id, task: 'Google Drive change', priority: 'medium', status: 'pending', action: req.action, params_json: JSON.stringify(p), expires_at: expiresAt, confirmation_text: 'Approve Google Drive change?\\n\\n' + details + '\\n\\nExpires in 15 minutes.' } };\n"
+      }
+    },
+    {
+      "id": "f63279f3-4a87-4c70-acdf-bf61520f4326",
+      "name": "Drive Write Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1104,
+        -48
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "42ab1fbf-decb-483a-87bb-7e6a63ad52e2",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "drive_upload",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Upload"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "09cf1c25-7de2-4ca7-8c7b-7ca678eba682",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "drive_create_folder",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Create Folder"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "3653b25b-7c38-4b5d-a8ee-9dcbbbbdfb66",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "drive_edit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Edit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9bf90f8a-51b9-4fd8-9a7a-f5d36ce0025e",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "drive_rename",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Rename"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f801785a-5fd3-4077-af18-195563226e25",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "drive_delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Delete"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "5adcab21-de1a-4186-913f-546fd13bbe8c",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "drive_move",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_move"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "74dde451-b5c8-404c-b0d5-dc2483b960bc",
+      "name": "Create Drive File Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1360,
+        -304
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,parents,mimeType"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.params.name, parents: [$json.target_id], mimeType: $json.params.mime_type || \"application/octet-stream\" }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "88ed8849-5f6a-476c-86fd-b8f401150a44",
+      "name": "Prepare Drive Upload Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        -176
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nconst p = req.params;\nreturn { json: { ...req, created_file_id: $json.id || req.target_id }, binary: { data: { data: p.content_base64, mimeType: p.mime_type || 'application/octet-stream', fileName: p.name || 'upload.bin' } } };\n"
+      }
+    },
+    {
+      "id": "dac09cab-e457-48ee-b1f9-80f9af41fe1c",
+      "name": "Upload Drive File Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1808,
+        -176
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent($json.created_file_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "uploadType",
+              "value": "media"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "71585776-03ad-472c-9e68-40506d87ec11",
+      "name": "Create Authorized Drive Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1360,
+        -128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,parents,mimeType"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.params.name, parents: [$json.target_id], mimeType: \"application/vnd.google-apps.folder\" }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "1f1fddc1-fead-480b-a1f0-4630f93e000b",
+      "name": "Prepare Drive Edit Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        64
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nconst p = req.params;\nreturn { json: { ...req, created_file_id: $json.id || req.target_id }, binary: { data: { data: p.content_base64, mimeType: p.mime_type || 'application/octet-stream', fileName: p.name || 'upload.bin' } } };\n"
+      }
+    },
+    {
+      "id": "4b0f538c-3a31-4b22-83bf-cbb5658a9f98",
+      "name": "Edit Authorized Drive File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1616,
+        64
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "uploadType",
+              "value": "media"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "6b749938-1c6f-4156-8afb-f033afa30a00",
+      "name": "Rename Authorized Drive Item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1360,
+        208
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,parents,mimeType"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.params.name }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "28f56756-02d1-4aab-babf-c266878c0b1b",
+      "name": "Delete Authorized Drive Item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1360,
+        368
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) + '?fields=id,name,trashed' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { trashed: true } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "c9775027-43a2-4ded-be85-03cb586c69ed",
+      "name": "Format Drive Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2048,
+        32
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nreturn { json: { success: true, action: req.action, request_id: req.request_id || null, result: $json, boundary_verified: true, trusted_root_id: req.trusted_root_id }, binary: $binary };\n"
+      }
+    },
+    {
+      "id": "244f3950-845a-4f19-86c8-76948f06a147",
+      "name": "Drive Access Denied",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: { success: false, error: $json.denial_reason || 'Drive access denied because ancestry could not be verified.', boundary_verified: false } };"
+      }
+    },
+    {
+      "id": "e44c00c8-ee33-41bd-af33-ab3ae4d110be",
+      "name": "Drive Error Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2048,
+        304
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = (() => { try { return $('Validate Drive Request').first().json; } catch { return {}; } })();\nconst message = $json.error?.message || $json.message || 'Google Drive request failed.';\nreturn { json: { success: false, action: req.action || null, request_id: req.request_id || null, error: message, boundary_verified: false } };\n"
+      }
+    },
+    {
+      "id": "0c1d88db-5f63-49fc-9803-7683767a926a",
+      "name": "Store Pending Drive Confirmation",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        544
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "chat_id": "={{ $json.chat_id }}",
+            "task": "={{ $json.task }}",
+            "priority": "={{ $json.priority }}",
+            "status": "pending",
+            "action": "={{ $json.action }}",
+            "params_json": "={{ $json.params_json }}",
+            "expires_at": "={{ $json.expires_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task",
+              "displayName": "task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "params_json",
+              "displayName": "params_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1b433b01-850a-4fd9-8fa8-a9172480be15",
+      "name": "Send Drive Confirmation",
+      "webhookId": "d99a2a5e-40cc-4be0-85af-852b83688337",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1616,
+        544
+      ],
+      "parameters": {
+        "chatId": "={{ $('Prepare Drive Confirmation').first().json.chat_id }}",
+        "text": "={{ String(( $('Prepare Drive Confirmation').first().json.confirmation_text ) ?? \"\").replace(/&/g,\"&amp;\").replace(/</g,\"&lt;\").replace(/>/g,\"&gt;\") }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✔️ Confirm",
+                    "additionalFields": {
+                      "callback_data": "={{ 'confirm:' + $json.request_id }}"
+                    }
+                  },
+                  {
+                    "text": "✖️ Cancel",
+                    "additionalFields": {
+                      "callback_data": "={{ 'cancel:' + $json.request_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "fea6d6f4-48bd-4bfb-8018-5eec90a648b0",
+      "name": "Force Drive Request Phase",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        2912
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const b=$json.body||{}; return {json:{...$json,body:{operation:b.operation,parameters:b.parameters,session_id:b.session_id,execution_phase:'request'}}};"
+      }
+    },
+    {
+      "id": "d8ef01e9-b718-42d1-9235-06f94aa67e9d",
+      "name": "Verify Move Destination",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        3008
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nif($json.ancestry_decision!=='allowed') throw new Error('Ancestry denied');\nif($json.action!=='drive_move') return {json:{...$json,move_check:'ready'}};\nif(!$json.move_source) return {json:{...$json,move_source:{target_id:$json.target_id,target_metadata:$json.target_metadata,path_segments:$json.path_segments},target_id:$json.params.destination_folder_id,move_check:'lookup'}};\nif($json.target_metadata.mimeType!=='application/vnd.google-apps.folder') throw new Error('Destination is not a folder');\nif($json.visited.includes($json.move_source.target_id)) throw new Error('Cannot move a folder into its descendant');\nconst source=$json.move_source;\nif(source.target_metadata.parents.includes($json.target_id)) throw new Error('Item is already in destination');\nconst from=source.path_segments.join('/'),to=$json.path_segments.join('/');\nif($json.approved && ($json.params.from_path!==from || $json.params.to_path!==to || $json.params.verified_name!==source.target_metadata.name)) throw new Error('Paths or name changed since approval; request approval again');\nreturn {json:{...$json,...source,params:{...$json.params,verified_name:source.target_metadata.name,from_path:from,to_path:to,current_parents:source.target_metadata.parents},move_check:'ready'}};\n"
+      }
+    },
+    {
+      "id": "37e3bb90-8f5b-4d0d-bf93-8db9416a2e71",
+      "name": "Move Destination Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1104,
+        3104
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "053590ac-fcf4-4bd5-8743-bf970ba38ca9",
+                    "leftValue": "={{ $json.move_check }}",
+                    "rightValue": "ready",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Allowed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "75b08647-40c2-48ac-bcfc-412fc4ebd4b9",
+                    "leftValue": "={{ $json.move_check }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Continue"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b9f4108e-ecfd-4142-bac9-66f560d82feb",
+      "name": "Get Move Destination Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "position": [
+        1104,
+        3200
+      ],
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,mimeType,parents,trashed,driveId,capabilities"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "6d8f1745-846d-4f02-bf6c-0f50f575f595",
+      "name": "Initialize Move Destination Ancestry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        3312
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst req = $('Verify Move Destination').item.json;\nconst meta = $json;\nif (!meta.id || meta.trashed === true) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'Target does not exist or is trashed.' } };\nif (meta.id === req.trusted_root_id) { if (meta.name !== 'n8n' || meta.mimeType !== 'application/vnd.google-apps.folder' || !Array.isArray(meta.parents) || meta.parents.length !== 1) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'The trusted root is not the expected n8n folder.' } }; return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'allowed', visited: [meta.id], depth: 0 } }; }\nconst parents = Array.isArray(meta.parents) ? meta.parents : [];\nif (parents.length !== 1) return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'denied', denial_reason: 'Target ancestry is missing or ambiguous.' } };\nreturn { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'continue', current_parent_id: parents[0], visited: [meta.id], depth: 0 } };\n"
+      }
+    },
+    {
+      "id": "80e6e845-d46d-439d-84ec-656689ade55a",
+      "name": "Move Authorized Drive Item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1104,
+        3408
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) + '?addParents=' + encodeURIComponent($json.params.destination_folder_id) + '&removeParents=' + encodeURIComponent($json.target_metadata.parents.join(',')) + '&supportsAllDrives=true&fields=id,name,parents' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {} }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "23bPal4WQ4qTKIYZ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "c782f6c7-2482-4683-a2ad-8e8f4b75da2c",
+      "name": "Return Drive Pending Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "stopWorkflow",
+      "position": [
+        1876,
+        544
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $('Store Pending Drive Confirmation').first().json;\nif (!r.id || !r.request_id || r.status !== 'pending') throw new Error('Saved pending request could not be verified.');\nreturn [{json:{status:'confirmation_required',request_id:r.request_id,persisted:true,message:'Saved request awaits Telegram approval.'}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Drive Private Webhook": {
+      "main": [
+        [
+          {
+            "node": "Force Drive Request Phase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Approved Subworkflow Input": {
+      "main": [
+        [
+          {
+            "node": "Drive Security Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Security Configuration": {
+      "main": [
+        [
+          {
+            "node": "Validate Drive Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Drive Request": {
+      "main": [
+        [
+          {
+            "node": "Get Drive Target Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Drive Target Metadata": {
+      "main": [
+        [
+          {
+            "node": "Initialize Drive Ancestry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Drive Ancestry": {
+      "main": [
+        [
+          {
+            "node": "Drive Ancestry Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Ancestry Decision": {
+      "main": [
+        [
+          {
+            "node": "Verify Move Destination",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Drive Parent Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Access Denied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Drive Parent Metadata": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Drive Parent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Drive Parent": {
+      "main": [
+        [
+          {
+            "node": "Drive Ancestry Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Drive Route": {
+      "main": [
+        [
+          {
+            "node": "Drive Read or Write Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Read or Write Router": {
+      "main": [
+        [
+          {
+            "node": "List Authorized Drive Children",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Authorized Drive File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approved Drive Write?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved Drive Write?": {
+      "main": [
+        [
+          {
+            "node": "Drive Write Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Drive Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Drive Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Store Pending Drive Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Pending Drive Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Send Drive Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Write Router": {
+      "main": [
+        [
+          {
+            "node": "Create Drive File Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Authorized Drive Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Drive Edit Binary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rename Authorized Drive Item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete Authorized Drive Item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move Authorized Drive Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Drive File Metadata": {
+      "main": [
+        [
+          {
+            "node": "Prepare Drive Upload Binary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Drive Upload Binary": {
+      "main": [
+        [
+          {
+            "node": "Upload Drive File Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Drive Edit Binary": {
+      "main": [
+        [
+          {
+            "node": "Edit Authorized Drive File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Authorized Drive Children": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Authorized Drive File": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Drive File Content": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Authorized Drive Folder": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Authorized Drive File": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Authorized Drive Item": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Authorized Drive Item": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Force Drive Request Phase": {
+      "main": [
+        [
+          {
+            "node": "Drive Security Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Move Destination": {
+      "main": [
+        [
+          {
+            "node": "Move Destination Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move Destination Decision": {
+      "main": [
+        [
+          {
+            "node": "Classify Drive Route",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Move Destination Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Move Destination Metadata": {
+      "main": [
+        [
+          {
+            "node": "Initialize Move Destination Ancestry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Move Destination Ancestry": {
+      "main": [
+        [
+          {
+            "node": "Drive Ancestry Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move Authorized Drive Item": {
+      "main": [
+        [
+          {
+            "node": "Format Drive Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Drive Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Return Drive Pending Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timezone": "Asia/Kolkata"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "kopo2B1MFYN85KZs",
+      "projectId": "n6YpRDf06tN4V8sD",
+      "project": {
+        "id": "n6YpRDf06tN4V8sD",
+        "name": "Muthuraman M <owner@example.invalid>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-10-22T16:23:55.667Z",
+        "updatedAt": "2026-11-10T09:54:58.721Z"
+      },
+      "createdAt": "2026-11-15T16:24:11.902Z",
+      "updatedAt": "2026-11-15T16:24:11.902Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "64dafcb0-3f0b-408c-96b5-a8147ad72d7c",
+    "workflowId": "kopo2B1MFYN85KZs",
+    "nodes": [
+      {
+        "id": "53f3d86b-21bc-4fe3-a8f3-b431b8e1464d",
+        "name": "Drive Private Webhook",
+        "webhookId": "bb752d3f-1b4f-4d4b-9d90-d397ac713c37",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          -1104,
+          -224
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "personal-ai-drive-v1",
+          "authentication": "headerAuth",
+          "responseMode": "lastNode",
+          "options": {}
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "e6FJwhbWSGO83klJ",
+            "name": "X-Personal-AI-Token"
+          }
+        }
+      },
+      {
+        "id": "5dc80132-6701-4201-b761-b3cb1f95afb5",
+        "name": "Drive Approved Subworkflow Input",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          -1104,
+          128
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "23cdb535-dc47-40fb-bb09-284af111b821",
+        "name": "Drive Security Configuration",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -864,
+          -48
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst TRUSTED_ROOT_ID = 'CONFIGURE_N8N_DRIVE_ROOT_FOLDER_ID';\nconst TRUSTED_TELEGRAM_CHAT_ID = \"CONFIGURE_TELEGRAM_CHAT_ID\";\nreturn { json: { ...$json, _security: { trusted_root_id: TRUSTED_ROOT_ID, trusted_chat_id: TRUSTED_TELEGRAM_CHAT_ID } }, binary: $binary };\n"
+        }
+      },
+      {
+        "id": "c9d864e1-69c7-4f86-9247-24c25083ddb4",
+        "name": "Validate Drive Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "continueErrorOutput",
+        "position": [
+          -624,
+          -48
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst raw = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst security = $json._security || {};\nif (!security.trusted_root_id || security.trusted_root_id.startsWith('CONFIGURE_')) throw new Error('Trusted Drive root folder ID is not configured.');\nconst action = String(raw.operation || raw.action || '').trim();\nconst allowed = ['drive_list','drive_download','drive_upload','drive_create_folder','drive_edit','drive_rename','drive_delete','drive_move'];\nif (!allowed.includes(action)) throw new Error('Drive operation is not permitted.');\nconst params = raw.parameters && typeof raw.parameters === 'object' && !Array.isArray(raw.parameters) ? raw.parameters : (raw.params || {});\nconst cleanId = (value, label) => { const text = String(value || '').trim(); if (!text || !/^[A-Za-z0-9_-]{1,256}$/.test(text)) throw new Error(label + ' is invalid.'); return text; };\nconst write = ['drive_upload','drive_create_folder','drive_edit','drive_rename','drive_delete','drive_move'].includes(action);\nlet targetId;\nif (action === 'drive_list') targetId = params.folder_id ? cleanId(params.folder_id, 'Folder ID') : security.trusted_root_id;\nelse if (['drive_upload','drive_create_folder'].includes(action)) targetId = params.folder_id ? cleanId(params.folder_id, 'Parent folder ID') : security.trusted_root_id;\nelse targetId = cleanId(params.file_id, 'File ID');\nif (write && targetId === security.trusted_root_id && !['drive_upload','drive_create_folder'].includes(action)) throw new Error('The trusted root folder itself cannot be modified or deleted.');\nif (['drive_upload','drive_create_folder','drive_rename'].includes(action)) {\n  if (typeof params.name !== 'string' || !params.name.trim() || params.name.length > 255 || /[\\/]/.test(params.name)) throw new Error('A safe file or folder name is required.');\n}\nif (['drive_upload','drive_edit'].includes(action)) {\n  if (typeof params.content_base64 !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(params.content_base64)) throw new Error('Base64 file content is required.');\n  if (params.content_base64.length > 7000000) throw new Error('File content exceeds the 5 MB development limit.');\n}\nif(action==='drive_move') { params.destination_folder_id=cleanId(params.destination_folder_id,'Destination folder'); if(params.destination_folder_id===targetId) throw new Error('Cannot move an item into itself'); }\nconst approved = raw.execution_phase === 'approved' && raw.status === 'claimed' && typeof raw.request_id === 'string' && raw.request_id.length >= 8;\nreturn { json: { action, params, target_id: targetId, trusted_root_id: security.trusted_root_id, trusted_chat_id: String(security.trusted_chat_id), write, approved, request_id: raw.request_id || '', session_id: String(raw.session_id || '') }, binary: $binary };\n"
+        }
+      },
+      {
+        "id": "ba2b0dc7-fbef-4024-a23e-089cf29f1784",
+        "name": "Get Drive Target Metadata",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          -352,
+          -64
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,name,mimeType,parents,trashed,driveId,capabilities"
+              },
+              {
+                "name": "supportsAllDrives",
+                "value": "true"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "a5c9729d-25b9-48e7-b760-54b30f9ec3e7",
+        "name": "Initialize Drive Ancestry",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -96,
+          -80
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nconst meta = $json;\nif (!meta.id || meta.trashed === true) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'Target does not exist or is trashed.' } };\nif (meta.id === req.trusted_root_id) { if (meta.name !== 'n8n' || meta.mimeType !== 'application/vnd.google-apps.folder' || !Array.isArray(meta.parents) || meta.parents.length !== 1) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'The trusted root is not the expected n8n folder.' } }; return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'allowed', visited: [meta.id], depth: 0 } }; }\nconst parents = Array.isArray(meta.parents) ? meta.parents : [];\nif (parents.length !== 1) return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'denied', denial_reason: 'Target ancestry is missing or ambiguous.' } };\nreturn { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'continue', current_parent_id: parents[0], visited: [meta.id], depth: 0 } };\n"
+        }
+      },
+      {
+        "id": "eecd95b7-e195-4019-b681-339b3f1214cb",
+        "name": "Drive Ancestry Decision",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          128,
+          -96
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "053590ac-fcf4-4bd5-8743-bf970ba38ca9",
+                      "leftValue": "={{ $json.ancestry_decision }}",
+                      "rightValue": "allowed",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Allowed"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "75b08647-40c2-48ac-bcfc-412fc4ebd4b9",
+                      "leftValue": "={{ $json.ancestry_decision }}",
+                      "rightValue": "continue",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Continue"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "71f6b0b8-e537-4eac-a3df-1ea02d11fafc",
+                      "leftValue": "={{ $json.ancestry_decision }}",
+                      "rightValue": "denied",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Denied"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "7f0a1b3e-e050-428c-97f8-b1a12e9dcafb",
+        "name": "Get Drive Parent Metadata",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          128,
+          224
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.current_parent_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,name,mimeType,parents,trashed,driveId"
+              },
+              {
+                "name": "supportsAllDrives",
+                "value": "true"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "281c15ab-62de-4b96-99a5-1df7b344abae",
+        "name": "Evaluate Drive Parent",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          368,
+          224
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst state = $('Drive Ancestry Decision').item.json;\nconst parent = $json;\nconst visited = Array.isArray(state.visited) ? [...state.visited] : [];\nif (!parent.id || parent.trashed === true || visited.includes(parent.id)) return { json: { ...state, ancestry_decision: 'denied', denial_reason: 'Parent chain is invalid or cyclic.' } };\nvisited.push(parent.id);\nif (typeof parent.name !== 'string' || !parent.name) throw new Error('Parent name unavailable');\nstate.path_segments = [parent.name, ...(state.path_segments || [])];\nconst depth = Number(state.depth || 0) + 1;\nif (depth > 50) return { json: { ...state, visited, depth, ancestry_decision: 'denied', denial_reason: 'Parent chain exceeded the safety limit.' } };\nif (parent.id === state.trusted_root_id) { if (parent.name !== 'n8n' || parent.mimeType !== 'application/vnd.google-apps.folder' || !Array.isArray(parent.parents) || parent.parents.length !== 1) return { json: { ...state, visited, depth, ancestry_decision: 'denied', denial_reason: 'The trusted root is not the expected n8n folder.' } }; return { json: { ...state, visited, depth, ancestry_decision: 'allowed' } }; }\nconst parents = Array.isArray(parent.parents) ? parent.parents : [];\nif (parents.length !== 1) return { json: { ...state, visited, depth, ancestry_decision: 'denied', denial_reason: 'Trusted root was not found in the parent chain.' } };\nreturn { json: { ...state, visited, depth, current_parent_id: parents[0], ancestry_decision: 'continue' } };\n"
+        }
+      },
+      {
+        "id": "53c30e53-2ccd-416b-bcef-0039f237f9f9",
+        "name": "Classify Drive Route",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          368,
+          -80
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst action = $json.action;\nconst route = action === 'drive_list' ? 'list' : action === 'drive_download' ? 'download' : 'write';\nreturn { json: { ...$json, route } };\n"
+        }
+      },
+      {
+        "id": "3973330b-4c9f-4d45-9ee1-772c3dab86d3",
+        "name": "Drive Read or Write Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          608,
+          -80
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "1ef081a7-4340-42c3-9fbf-e78e361ae1be",
+                      "leftValue": "={{ $json.route }}",
+                      "rightValue": "list",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "List"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "846dad80-e697-4806-a0dc-f8c3c7306d45",
+                      "leftValue": "={{ $json.route }}",
+                      "rightValue": "download",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Download"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "b3e24fe9-f24a-4bcd-8160-e59af0ca18d4",
+                      "leftValue": "={{ $json.route }}",
+                      "rightValue": "write",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Write"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "8f062da0-fe3a-47e5-851e-82b2005dd8d1",
+        "name": "List Authorized Drive Children",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          848,
+          -288
+        ],
+        "parameters": {
+          "url": "https://www.googleapis.com/drive/v3/files",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "q",
+                "value": "={{ \"'\" + $json.target_id + \"' in parents and trashed = false\" }}"
+              },
+              {
+                "name": "fields",
+                "value": "files(id,name,mimeType,parents,modifiedTime,size,webViewLink),nextPageToken"
+              },
+              {
+                "name": "pageSize",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "2ec1454b-f7f1-4548-befb-172516f9ece5",
+        "name": "Download Authorized Drive File",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "onError": "continueErrorOutput",
+        "position": [
+          848,
+          -128
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "alt",
+                "value": "media"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "eb9e3228-7d93-4276-bfff-e267cad419c2",
+        "name": "Approved Drive Write?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          848,
+          80
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "b9e0a0b2-925b-44f2-b1b1-38595bb5f258",
+                "leftValue": "={{ $json.approved === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "0856066c-3b35-405e-8dc4-f068076de3db",
+        "name": "Prepare Drive Confirmation",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1136,
+          544
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $json;\nconst requestId = 'drive-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);\nconst expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();\nif (req.ancestry_decision !== 'allowed' || !req.target_metadata?.name || !Array.isArray(req.path_segments) || req.path_segments[0] !== 'n8n') throw new Error('Verified Drive path unavailable.');\nconst p = { ...(req.params || {}), verified_name: req.target_metadata.name, verified_path: req.path_segments.join('/') };\nconst details = [\n  'Action: ' + req.action,\n  p.from_path ? 'From: '+p.from_path : '',\n  p.to_path ? 'To: '+p.to_path : '',\n  'Verified name: ' + p.verified_name,\n  'Verified path: ' + p.verified_path,\n  p.name ? 'Name: ' + p.name : '',\n  p.file_id ? 'File ID: ' + p.file_id : '',\n  p.folder_id ? 'Folder ID: ' + p.folder_id : 'Folder: trusted n8n root',\n].filter(Boolean).join('\\n');\nreturn { json: { request_id: requestId, chat_id: req.trusted_chat_id, task: 'Google Drive change', priority: 'medium', status: 'pending', action: req.action, params_json: JSON.stringify(p), expires_at: expiresAt, confirmation_text: 'Approve Google Drive change?\\n\\n' + details + '\\n\\nExpires in 15 minutes.' } };\n"
+        }
+      },
+      {
+        "id": "f63279f3-4a87-4c70-acdf-bf61520f4326",
+        "name": "Drive Write Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          1104,
+          -48
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "42ab1fbf-decb-483a-87bb-7e6a63ad52e2",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "drive_upload",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Upload"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "09cf1c25-7de2-4ca7-8c7b-7ca678eba682",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "drive_create_folder",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Create Folder"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "3653b25b-7c38-4b5d-a8ee-9dcbbbbdfb66",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "drive_edit",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Edit"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "9bf90f8a-51b9-4fd8-9a7a-f5d36ce0025e",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "drive_rename",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Rename"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "f801785a-5fd3-4077-af18-195563226e25",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "drive_delete",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Delete"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "5adcab21-de1a-4186-913f-546fd13bbe8c",
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "drive_move",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_move"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "74dde451-b5c8-404c-b0d5-dc2483b960bc",
+        "name": "Create Drive File Metadata",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1360,
+          -304
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://www.googleapis.com/drive/v3/files",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,name,parents,mimeType"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ name: $json.params.name, parents: [$json.target_id], mimeType: $json.params.mime_type || \"application/octet-stream\" }) }}",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "88ed8849-5f6a-476c-86fd-b8f401150a44",
+        "name": "Prepare Drive Upload Binary",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1568,
+          -176
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nconst p = req.params;\nreturn { json: { ...req, created_file_id: $json.id || req.target_id }, binary: { data: { data: p.content_base64, mimeType: p.mime_type || 'application/octet-stream', fileName: p.name || 'upload.bin' } } };\n"
+        }
+      },
+      {
+        "id": "dac09cab-e457-48ee-b1f9-80f9af41fe1c",
+        "name": "Upload Drive File Content",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1808,
+          -176
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent($json.created_file_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "uploadType",
+                "value": "media"
+              }
+            ]
+          },
+          "sendBody": true,
+          "contentType": "binaryData",
+          "inputDataFieldName": "data",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "71585776-03ad-472c-9e68-40506d87ec11",
+        "name": "Create Authorized Drive Folder",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1360,
+          -128
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://www.googleapis.com/drive/v3/files",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,name,parents,mimeType"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ name: $json.params.name, parents: [$json.target_id], mimeType: \"application/vnd.google-apps.folder\" }) }}",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "1f1fddc1-fead-480b-a1f0-4630f93e000b",
+        "name": "Prepare Drive Edit Binary",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1360,
+          64
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nconst p = req.params;\nreturn { json: { ...req, created_file_id: $json.id || req.target_id }, binary: { data: { data: p.content_base64, mimeType: p.mime_type || 'application/octet-stream', fileName: p.name || 'upload.bin' } } };\n"
+        }
+      },
+      {
+        "id": "4b0f538c-3a31-4b22-83bf-cbb5658a9f98",
+        "name": "Edit Authorized Drive File",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1616,
+          64
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "uploadType",
+                "value": "media"
+              }
+            ]
+          },
+          "sendBody": true,
+          "contentType": "binaryData",
+          "inputDataFieldName": "data",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "6b749938-1c6f-4156-8afb-f033afa30a00",
+        "name": "Rename Authorized Drive Item",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1360,
+          208
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,name,parents,mimeType"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ name: $json.params.name }) }}",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "28f56756-02d1-4aab-babf-c266878c0b1b",
+        "name": "Delete Authorized Drive Item",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1360,
+          368
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) + '?fields=id,name,trashed' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "supportsAllDrives",
+                "value": "true"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { trashed: true } }}",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "c9775027-43a2-4ded-be85-03cb586c69ed",
+        "name": "Format Drive Outcome",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2048,
+          32
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Validate Drive Request').first().json;\nreturn { json: { success: true, action: req.action, request_id: req.request_id || null, result: $json, boundary_verified: true, trusted_root_id: req.trusted_root_id }, binary: $binary };\n"
+        }
+      },
+      {
+        "id": "244f3950-845a-4f19-86c8-76948f06a147",
+        "name": "Drive Access Denied",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          368,
+          384
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "return { json: { success: false, error: $json.denial_reason || 'Drive access denied because ancestry could not be verified.', boundary_verified: false } };"
+        }
+      },
+      {
+        "id": "e44c00c8-ee33-41bd-af33-ab3ae4d110be",
+        "name": "Drive Error Handler",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2048,
+          304
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = (() => { try { return $('Validate Drive Request').first().json; } catch { return {}; } })();\nconst message = $json.error?.message || $json.message || 'Google Drive request failed.';\nreturn { json: { success: false, action: req.action || null, request_id: req.request_id || null, error: message, boundary_verified: false } };\n"
+        }
+      },
+      {
+        "id": "0c1d88db-5f63-49fc-9803-7683767a926a",
+        "name": "Store Pending Drive Confirmation",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1360,
+          544
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "request_id": "={{ $json.request_id }}",
+              "chat_id": "={{ $json.chat_id }}",
+              "task": "={{ $json.task }}",
+              "priority": "={{ $json.priority }}",
+              "status": "pending",
+              "action": "={{ $json.action }}",
+              "params_json": "={{ $json.params_json }}",
+              "expires_at": "={{ $json.expires_at }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "request_id",
+                "displayName": "request_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "task",
+                "displayName": "task",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "priority",
+                "displayName": "priority",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "chat_id",
+                "displayName": "chat_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "action",
+                "displayName": "action",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "params_json",
+                "displayName": "params_json",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "expires_at",
+                "displayName": "expires_at",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "1b433b01-850a-4fd9-8fa8-a9172480be15",
+        "name": "Send Drive Confirmation",
+        "webhookId": "d99a2a5e-40cc-4be0-85af-852b83688337",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1616,
+          544
+        ],
+        "parameters": {
+          "chatId": "={{ $('Prepare Drive Confirmation').first().json.chat_id }}",
+          "text": "={{ String(( $('Prepare Drive Confirmation').first().json.confirmation_text ) ?? \"\").replace(/&/g,\"&amp;\").replace(/</g,\"&lt;\").replace(/>/g,\"&gt;\") }}",
+          "replyMarkup": "inlineKeyboard",
+          "inlineKeyboard": {
+            "rows": [
+              {
+                "row": {
+                  "buttons": [
+                    {
+                      "text": "✔️ Confirm",
+                      "additionalFields": {
+                        "callback_data": "={{ 'confirm:' + $json.request_id }}"
+                      }
+                    },
+                    {
+                      "text": "✖️ Cancel",
+                      "additionalFields": {
+                        "callback_data": "={{ 'cancel:' + $json.request_id }}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "additionalFields": {
+            "appendAttribution": false,
+            "parse_mode": "HTML"
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "fea6d6f4-48bd-4bfb-8018-5eec90a648b0",
+        "name": "Force Drive Request Phase",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          800,
+          2912
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const b=$json.body||{}; return {json:{...$json,body:{operation:b.operation,parameters:b.parameters,session_id:b.session_id,execution_phase:'request'}}};"
+        }
+      },
+      {
+        "id": "d8ef01e9-b718-42d1-9235-06f94aa67e9d",
+        "name": "Verify Move Destination",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          800,
+          3008
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nif($json.ancestry_decision!=='allowed') throw new Error('Ancestry denied');\nif($json.action!=='drive_move') return {json:{...$json,move_check:'ready'}};\nif(!$json.move_source) return {json:{...$json,move_source:{target_id:$json.target_id,target_metadata:$json.target_metadata,path_segments:$json.path_segments},target_id:$json.params.destination_folder_id,move_check:'lookup'}};\nif($json.target_metadata.mimeType!=='application/vnd.google-apps.folder') throw new Error('Destination is not a folder');\nif($json.visited.includes($json.move_source.target_id)) throw new Error('Cannot move a folder into its descendant');\nconst source=$json.move_source;\nif(source.target_metadata.parents.includes($json.target_id)) throw new Error('Item is already in destination');\nconst from=source.path_segments.join('/'),to=$json.path_segments.join('/');\nif($json.approved && ($json.params.from_path!==from || $json.params.to_path!==to || $json.params.verified_name!==source.target_metadata.name)) throw new Error('Paths or name changed since approval; request approval again');\nreturn {json:{...$json,...source,params:{...$json.params,verified_name:source.target_metadata.name,from_path:from,to_path:to,current_parents:source.target_metadata.parents},move_check:'ready'}};\n"
+        }
+      },
+      {
+        "id": "37e3bb90-8f5b-4d0d-bf93-8db9416a2e71",
+        "name": "Move Destination Decision",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          1104,
+          3104
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "053590ac-fcf4-4bd5-8743-bf970ba38ca9",
+                      "leftValue": "={{ $json.move_check }}",
+                      "rightValue": "ready",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Allowed"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "75b08647-40c2-48ac-bcfc-412fc4ebd4b9",
+                      "leftValue": "={{ $json.move_check }}",
+                      "rightValue": "lookup",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Continue"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "b9f4108e-ecfd-4142-bac9-66f560d82feb",
+        "name": "Get Move Destination Metadata",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1000,
+        "position": [
+          1104,
+          3200
+        ],
+        "parameters": {
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,name,mimeType,parents,trashed,driveId,capabilities"
+              },
+              {
+                "name": "supportsAllDrives",
+                "value": "true"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "6d8f1745-846d-4f02-bf6c-0f50f575f595",
+        "name": "Initialize Move Destination Ancestry",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1104,
+          3312
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst req = $('Verify Move Destination').item.json;\nconst meta = $json;\nif (!meta.id || meta.trashed === true) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'Target does not exist or is trashed.' } };\nif (meta.id === req.trusted_root_id) { if (meta.name !== 'n8n' || meta.mimeType !== 'application/vnd.google-apps.folder' || !Array.isArray(meta.parents) || meta.parents.length !== 1) return { json: { ...req, ancestry_decision: 'denied', denial_reason: 'The trusted root is not the expected n8n folder.' } }; return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'allowed', visited: [meta.id], depth: 0 } }; }\nconst parents = Array.isArray(meta.parents) ? meta.parents : [];\nif (parents.length !== 1) return { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'denied', denial_reason: 'Target ancestry is missing or ambiguous.' } };\nreturn { json: { ...req, target_metadata: meta, path_segments: [meta.name], ancestry_decision: 'continue', current_parent_id: parents[0], visited: [meta.id], depth: 0 } };\n"
+        }
+      },
+      {
+        "id": "80e6e845-d46d-439d-84ec-656689ade55a",
+        "name": "Move Authorized Drive Item",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1104,
+          3408
+        ],
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.target_id) + '?addParents=' + encodeURIComponent($json.params.destination_folder_id) + '&removeParents=' + encodeURIComponent($json.target_metadata.parents.join(',')) + '&supportsAllDrives=true&fields=id,name,parents' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ {} }}",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 60000
+          }
+        },
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "23bPal4WQ4qTKIYZ",
+            "name": "Google Drive account"
+          }
+        }
+      },
+      {
+        "id": "c782f6c7-2482-4683-a2ad-8e8f4b75da2c",
+        "name": "Return Drive Pending Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "stopWorkflow",
+        "position": [
+          1876,
+          544
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const r = $('Store Pending Drive Confirmation').first().json;\nif (!r.id || !r.request_id || r.status !== 'pending') throw new Error('Saved pending request could not be verified.');\nreturn [{json:{status:'confirmation_required',request_id:r.request_id,persisted:true,message:'Saved request awaits Telegram approval.'}}];"
+        }
+      }
+    ],
+    "connections": {
+      "Drive Private Webhook": {
+        "main": [
+          [
+            {
+              "node": "Force Drive Request Phase",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drive Approved Subworkflow Input": {
+        "main": [
+          [
+            {
+              "node": "Drive Security Configuration",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drive Security Configuration": {
+        "main": [
+          [
+            {
+              "node": "Validate Drive Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Drive Request": {
+        "main": [
+          [
+            {
+              "node": "Get Drive Target Metadata",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Drive Target Metadata": {
+        "main": [
+          [
+            {
+              "node": "Initialize Drive Ancestry",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Initialize Drive Ancestry": {
+        "main": [
+          [
+            {
+              "node": "Drive Ancestry Decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drive Ancestry Decision": {
+        "main": [
+          [
+            {
+              "node": "Verify Move Destination",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Get Drive Parent Metadata",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Access Denied",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Drive Parent Metadata": {
+        "main": [
+          [
+            {
+              "node": "Evaluate Drive Parent",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Evaluate Drive Parent": {
+        "main": [
+          [
+            {
+              "node": "Drive Ancestry Decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classify Drive Route": {
+        "main": [
+          [
+            {
+              "node": "Drive Read or Write Router",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drive Read or Write Router": {
+        "main": [
+          [
+            {
+              "node": "List Authorized Drive Children",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Download Authorized Drive File",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Approved Drive Write?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Approved Drive Write?": {
+        "main": [
+          [
+            {
+              "node": "Drive Write Router",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Drive Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Drive Confirmation": {
+        "main": [
+          [
+            {
+              "node": "Store Pending Drive Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Store Pending Drive Confirmation": {
+        "main": [
+          [
+            {
+              "node": "Send Drive Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drive Write Router": {
+        "main": [
+          [
+            {
+              "node": "Create Drive File Metadata",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Create Authorized Drive Folder",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Drive Edit Binary",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Rename Authorized Drive Item",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Delete Authorized Drive Item",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Move Authorized Drive Item",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Create Drive File Metadata": {
+        "main": [
+          [
+            {
+              "node": "Prepare Drive Upload Binary",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Drive Upload Binary": {
+        "main": [
+          [
+            {
+              "node": "Upload Drive File Content",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Drive Edit Binary": {
+        "main": [
+          [
+            {
+              "node": "Edit Authorized Drive File",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "List Authorized Drive Children": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Download Authorized Drive File": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upload Drive File Content": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Create Authorized Drive Folder": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Edit Authorized Drive File": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Rename Authorized Drive Item": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Delete Authorized Drive Item": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Force Drive Request Phase": {
+        "main": [
+          [
+            {
+              "node": "Drive Security Configuration",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verify Move Destination": {
+        "main": [
+          [
+            {
+              "node": "Move Destination Decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Move Destination Decision": {
+        "main": [
+          [
+            {
+              "node": "Classify Drive Route",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Get Move Destination Metadata",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Move Destination Metadata": {
+        "main": [
+          [
+            {
+              "node": "Initialize Move Destination Ancestry",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Initialize Move Destination Ancestry": {
+        "main": [
+          [
+            {
+              "node": "Drive Ancestry Decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Move Authorized Drive Item": {
+        "main": [
+          [
+            {
+              "node": "Format Drive Outcome",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Drive Error Handler",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Drive Confirmation": {
+        "main": [
+          [
+            {
+              "node": "Return Drive Pending Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Muthuraman M",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "createdAt": "2026-11-26T12:05:04.63Z",
+    "updatedAt": "2026-11-26T12:05:04.63Z",
+    "workflowPublishHistory": [
+      {
+        "id": 69,
+        "workflowId": "kopo2B1MFYN85KZs",
+        "versionId": "64dafcb0-3f0b-408c-96b5-a8147ad72d7c",
+        "event": "activated",
+        "userId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-11-26T12:23:24.74Z"
+      }
+    ]
+  }
+}

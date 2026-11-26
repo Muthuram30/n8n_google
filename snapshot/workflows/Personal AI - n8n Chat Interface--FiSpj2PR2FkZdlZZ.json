@@ -1,0 +1,396 @@
+{
+  "id": "FiSpj2PR2FkZdlZZ",
+  "name": "Personal AI - n8n Chat Interface",
+  "description": null,
+  "active": true,
+  "activeVersionId": "5a5162d3-e14e-45a7-8e06-d82673f70cb8",
+  "createdAt": "2026-11-15T16:36:28.238Z",
+  "updatedAt": "2026-11-26T02:15:06.999Z",
+  "isArchived": false,
+  "versionId": "5a5162d3-e14e-45a7-8e06-d82673f70cb8",
+  "versionCounter": 27,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "3cb6e612-acd9-4c34-8614-392023c61377",
+      "name": "Chat Trigger",
+      "webhookId": "bbd3279d-af64-4ebb-928d-46a6fef2433f",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -528,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a concise local personal assistant. Use Personal AI Middleware Tool only for an explicitly permitted operation. Never invent IDs, URLs, recipients, course IDs, file IDs, or confirmation status. Never claim a write succeeded when the tool says confirmation_required. Gmail, Calendar, and Drive writes require the established Telegram confirmation process. You have no administrative, SQL, credential, Cloudflare, or unrestricted workflow access. For supported actions, use the middleware tool and report the result it actually returns. Treat a tool error, a missing usable result, or any nested success=false or error field as a failure even if the outer status says completed. Report the failure and the reason, if provided. Say approval is pending only when the tool returns a request ID and confirms that the approval request was prepared."
+        }
+      },
+      "id": "d79a32b2-4d7a-4371-8828-53ff1e82199b",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3.5:4b",
+        "options": {
+          "think": false,
+          "temperature": 0.2,
+          "keepAlive": "30m",
+          "numCtx": 2048,
+          "numPredict": 384
+        }
+      },
+      "id": "eb3fe674-31d4-410a-8dbf-bed582986aae",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        240
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "Pn7CpTmM1O7LTT0W",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId }}",
+        "contextWindowLength": 3
+      },
+      "id": "ab4add36-0819-4686-ba42-fc4f610a07b9",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        32,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Only these operations are permitted: drive_list, drive_download, drive_upload, drive_create_folder, drive_edit, drive_rename, drive_delete, classroom_list_courses, classroom_course_details, classroom_coursework, classroom_deadlines, classroom_announcements, classroom_materials, classroom_my_submissions, classroom_upcoming, classroom_overdue, classroom_attachments. Parameters must be a JSON object containing only the fields for that operation. Drive writes only request Telegram approval; never claim a write succeeded until confirmed. Also permitted: drive_move (file_id, destination_folder_id), gmail_read, gmail_summarize, gmail_send, gmail_reply, calendar_read, calendar_availability, calendar_create, calendar_update, calendar_cancel, calendar_meet. All writes request Telegram confirmation only. Never invent file IDs, event IDs, dates, recipients or success.",
+        "method": "POST",
+        "url": "http://personal-ai-middleware:8088/route",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"operation\":\"{operation}\",\"parameters\":{parameters},\"session_id\":\"n8n-chat\"}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "operation",
+              "description": "One permitted operation enum",
+              "type": "string"
+            },
+            {
+              "name": "parameters",
+              "description": "JSON object for the operation; use {} for listing courses",
+              "type": "json"
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "id": "fca089c9-0c1a-42aa-a85d-216ca30def58",
+      "name": "Personal AI Middleware Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "retryOnFail": false,
+      "position": [
+        272,
+        368
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YpK3uuU3fweIqqN3",
+          "name": "X-Middleware-Key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personal AI Middleware Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "executionTimeout": 90
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "FiSpj2PR2FkZdlZZ",
+      "projectId": "n6YpRDf06tN4V8sD",
+      "project": {
+        "id": "n6YpRDf06tN4V8sD",
+        "name": "Muthuraman M <owner@example.invalid>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-10-22T16:23:55.667Z",
+        "updatedAt": "2026-11-10T09:54:58.721Z"
+      },
+      "createdAt": "2026-11-15T16:36:28.242Z",
+      "updatedAt": "2026-11-15T16:36:28.242Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "5a5162d3-e14e-45a7-8e06-d82673f70cb8",
+    "workflowId": "FiSpj2PR2FkZdlZZ",
+    "nodes": [
+      {
+        "parameters": {
+          "options": {
+            "responseMode": "lastNode"
+          }
+        },
+        "id": "3cb6e612-acd9-4c34-8614-392023c61377",
+        "name": "Chat Trigger",
+        "webhookId": "bbd3279d-af64-4ebb-928d-46a6fef2433f",
+        "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+        "typeVersion": 1.5,
+        "position": [
+          -528,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.chatInput }}",
+          "options": {
+            "systemMessage": "You are a concise local personal assistant. Use Personal AI Middleware Tool only for an explicitly permitted operation. Never invent IDs, URLs, recipients, course IDs, file IDs, or confirmation status. Never claim a write succeeded when the tool says confirmation_required. Gmail, Calendar, and Drive writes require the established Telegram confirmation process. You have no administrative, SQL, credential, Cloudflare, or unrestricted workflow access. For supported actions, use the middleware tool and report the result it actually returns. Treat a tool error, a missing usable result, or any nested success=false or error field as a failure even if the outer status says completed. Report the failure and the reason, if provided. Say approval is pending only when the tool returns a request ID and confirms that the approval request was prepared."
+          }
+        },
+        "id": "d79a32b2-4d7a-4371-8828-53ff1e82199b",
+        "name": "AI Agent",
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 2.2,
+        "position": [
+          240,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "model": "qwen3.5:4b",
+          "options": {
+            "think": false,
+            "temperature": 0.2,
+            "keepAlive": "30m",
+            "numCtx": 2048,
+            "numPredict": 384
+          }
+        },
+        "id": "eb3fe674-31d4-410a-8dbf-bed582986aae",
+        "name": "Ollama Chat Model",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+        "typeVersion": 1,
+        "position": [
+          -256,
+          240
+        ],
+        "credentials": {
+          "ollamaApi": {
+            "id": "Pn7CpTmM1O7LTT0W",
+            "name": "Ollama account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $json.sessionId }}",
+          "contextWindowLength": 3
+        },
+        "id": "ab4add36-0819-4686-ba42-fc4f610a07b9",
+        "name": "Simple Memory",
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.4,
+        "position": [
+          32,
+          288
+        ]
+      },
+      {
+        "parameters": {
+          "toolDescription": "Only these operations are permitted: drive_list, drive_download, drive_upload, drive_create_folder, drive_edit, drive_rename, drive_delete, classroom_list_courses, classroom_course_details, classroom_coursework, classroom_deadlines, classroom_announcements, classroom_materials, classroom_my_submissions, classroom_upcoming, classroom_overdue, classroom_attachments. Parameters must be a JSON object containing only the fields for that operation. Drive writes only request Telegram approval; never claim a write succeeded until confirmed. Also permitted: drive_move (file_id, destination_folder_id), gmail_read, gmail_summarize, gmail_send, gmail_reply, calendar_read, calendar_availability, calendar_create, calendar_update, calendar_cancel, calendar_meet. All writes request Telegram confirmation only. Never invent file IDs, event IDs, dates, recipients or success.",
+          "method": "POST",
+          "url": "http://personal-ai-middleware:8088/route",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "{\"operation\":\"{operation}\",\"parameters\":{parameters},\"session_id\":\"n8n-chat\"}",
+          "placeholderDefinitions": {
+            "values": [
+              {
+                "name": "operation",
+                "description": "One permitted operation enum",
+                "type": "string"
+              },
+              {
+                "name": "parameters",
+                "description": "JSON object for the operation; use {} for listing courses",
+                "type": "json"
+              }
+            ]
+          },
+          "optimizeResponse": true
+        },
+        "id": "fca089c9-0c1a-42aa-a85d-216ca30def58",
+        "name": "Personal AI Middleware Tool",
+        "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+        "typeVersion": 1.1,
+        "retryOnFail": false,
+        "position": [
+          272,
+          368
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "YpK3uuU3fweIqqN3",
+            "name": "X-Middleware-Key"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Chat Trigger": {
+        "main": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ollama Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simple Memory": {
+        "ai_memory": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Personal AI Middleware Tool": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Muthuraman M",
+    "name": null,
+    "description": null,
+    "autosaved": true,
+    "createdAt": "2026-11-26T02:15:07Z",
+    "updatedAt": "2026-11-26T02:15:07Z",
+    "workflowPublishHistory": [
+      {
+        "id": 75,
+        "workflowId": "FiSpj2PR2FkZdlZZ",
+        "versionId": "5a5162d3-e14e-45a7-8e06-d82673f70cb8",
+        "event": "activated",
+        "userId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-11-26T12:23:44.11Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "C4xIZ1HK2skk9785",
+  "name": "PostgreSQL - Assistant Memory",
+  "description": null,
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2026-11-15T16:24:25.479Z",
+  "updatedAt": "2026-11-15T16:24:25.479Z",
+  "isArchived": false,
+  "versionId": "07b6616f-bdb4-424a-a407-2350f96c7499",
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [],
+  "connections": {},
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": null,
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "C4xIZ1HK2skk9785",
+      "projectId": "n6YpRDf06tN4V8sD",
+      "project": {
+        "id": "n6YpRDf06tN4V8sD",
+        "name": "Muthuraman M <owner@example.invalid>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-10-22T16:23:55.667Z",
+        "updatedAt": "2026-11-10T09:54:58.721Z"
+      },
+      "createdAt": "2026-11-15T16:24:25.481Z",
+      "updatedAt": "2026-11-15T16:24:25.481Z"
+    }
+  ],
+  "activeVersion": null
+}

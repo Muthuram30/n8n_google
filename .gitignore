@@ -1,0 +1,30 @@
+# Secrets and runtime configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+oauth*.json
+
+# Local environments, logs and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+logs/
+*.log
+*.zip
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Local backup/audit content, never source control
+backups/
+current-backups/
+middleware-backups/
+row-archives/
+maintenance-runs/
+work/
+model-cases.json

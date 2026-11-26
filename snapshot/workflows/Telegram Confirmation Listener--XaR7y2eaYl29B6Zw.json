@@ -1,0 +1,4244 @@
+{
+  "id": "XaR7y2eaYl29B6Zw",
+  "name": "Telegram Confirmation Listener",
+  "description": null,
+  "active": true,
+  "activeVersionId": "6e31a8cc-8104-49b3-b52e-4cdf5137b366",
+  "createdAt": "2026-10-22T18:35:43.952Z",
+  "updatedAt": "2026-11-17T19:22:40.502Z",
+  "isArchived": false,
+  "versionId": "6e31a8cc-8104-49b3-b52e-4cdf5137b366",
+  "versionCounter": 208,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "1f778a37-3be0-48bf-b993-72fd489302ee",
+      "name": "Telegram Trigger",
+      "webhookId": "e5cb01c3-98b1-4052-ae5e-0ab3951fe401",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -1240,
+        20
+      ],
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "8df86165-08ff-45aa-9791-6b3176fc24a8",
+      "name": "Authorized callback?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -1020,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6959052a-7a2b-4511-ad99-5591808174c0",
+              "leftValue": "={{ String($('Telegram Trigger').first().json.callback_query?.from?.id ?? '') }}",
+              "rightValue": "CONFIGURE_TELEGRAM_CHAT_ID",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6914e71a-18a4-48a0-abbb-e85770522a5e",
+      "name": "Answer Query a callback",
+      "webhookId": "cd781737-3c3e-4c30-adf4-99c981f60044",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        -800,
+        -120
+      ],
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Telegram Trigger').item.json.callback_query?.id }}",
+        "additionalFields": {
+          "text": "Got it"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "9912b88f-f635-45a8-bbc4-d29766b0f10b",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -580,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "5a182c2f-c0fa-4e46-b526-fd83803e75e7",
+              "leftValue": "={{ $('Telegram Trigger').item.json.callback_query?.data ?? \"\" }}",
+              "rightValue": "confirm:",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "183d581a-c298-4f91-8950-f773b5511eeb",
+      "name": "Get Pending Gmail Request",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        -340,
+        -200
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "pending"
+            },
+            {
+              "keyName": "chat_id",
+              "keyValue": "CONFIGURE_TELEGRAM_CHAT_ID"
+            },
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $('Telegram Trigger').item.json.callback_query.data.split(':')[1] }}"
+            }
+          ]
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "d2640136-7855-4f35-a1bf-f29a6fe528f1",
+      "name": "Pending Gmail Request Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -100,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a62ec63f-4b7d-48ae-b251-d5e3d4b3ed6a",
+              "leftValue": "={{ $json.request_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7fd4a27b-eb48-4ce1-817a-c1ff9e3a34b0",
+      "name": "Validate Approved Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "stopWorkflow",
+      "position": [
+        140,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst row = $input.first().json;\nconst callback = $('Telegram Trigger').first().json.callback_query || {};\nconst fromId = String(callback.from?.id || '').trim();\nconst callbackChatId = String(callback.message?.chat?.id || '').trim();\nif (!fromId || fromId !== String(row.chat_id).trim() || callbackChatId !== String(row.chat_id).trim()) throw new Error('Unauthorized Telegram confirmation.');\nif (row.status !== 'pending') throw new Error('This request is no longer pending.');\nconst expiresAt = new Date(row.expires_at).getTime();\nif (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error('This confirmation has expired.');\nconst allowed = ['gmail_send', 'gmail_reply', 'calendar_create', 'calendar_update', 'calendar_cancel', 'calendar_meet', 'drive_upload', 'drive_create_folder', 'drive_edit', 'drive_rename', 'drive_delete','drive_move'];\nif (!allowed.includes(row.action)) throw new Error('The stored action is not allowed.');\nlet params;\ntry { params = JSON.parse(row.params_json); } catch { throw new Error('The stored parameters are invalid.'); }\nif (!params || typeof params !== 'object' || Array.isArray(params)) throw new Error('The stored parameters are invalid.');\n\nif (row.action === 'gmail_send') {\n  if (typeof params.to !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(params.to) || typeof params.subject !== 'string' || !params.subject.trim() || typeof params.body !== 'string' || !params.body.trim()) throw new Error('The stored Gmail send parameters are invalid.');\n}\nif (row.action === 'gmail_reply') {\n  if (typeof params.message_id !== 'string' || !params.message_id.trim() || params.message_id.includes('@') || typeof params.body !== 'string' || !params.body.trim()) throw new Error('The stored Gmail reply parameters are invalid.');\n}\nif (row.action.startsWith('calendar_')) {\n  if (!params.calendar_id || !params.timezone) throw new Error('The stored Calendar parameters are incomplete.');\n  if (['calendar_create', 'calendar_update'].includes(row.action) && params.start && params.end && new Date(params.end) <= new Date(params.start)) throw new Error('The stored Calendar time range is invalid.');\n  if (['calendar_update', 'calendar_cancel'].includes(row.action) && !params.event_id) throw new Error('The stored Calendar event ID is missing.');\n  if (row.action === 'calendar_meet' && params.meet_existing && !params.event_id) throw new Error('The stored Calendar event ID is missing.');\n}\nif(row.action==='drive_move' && !/^[A-Za-z0-9_-]{1,256}$/.test(params.destination_folder_id||'')) throw new Error('Invalid destination');\nif (row.action.startsWith('drive_')) {\n  if (typeof params !== 'object' || Array.isArray(params)) throw new Error('The stored Drive parameters are invalid.');\n  if (['drive_edit','drive_rename','drive_delete','drive_move'].includes(row.action) && (!params.file_id || !/^[A-Za-z0-9_-]{1,256}$/.test(params.file_id))) throw new Error('The stored Drive file ID is invalid.');\n  if (['drive_upload','drive_create_folder','drive_rename'].includes(row.action) && (typeof params.name !== 'string' || !params.name.trim())) throw new Error('The stored Drive name is invalid.');\n}\n\nreturn [{\n  json: {\n    id: row.id,\n    request_id: row.request_id,\n    chat_id: String(row.chat_id),\n    action: row.action,\n    params,\n    to: params.to || '', subject: params.subject || '', message_id: params.message_id || '', body: params.body || '',\n    priority: row.priority || 'medium', task: row.task || row.action,\n  },\n}];"
+      }
+    },
+    {
+      "id": "eac0cba8-5d04-497b-98cb-422e9ac7b71f",
+      "name": "Claim Approved Request",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": false,
+      "onError": "stopWorkflow",
+      "position": [
+        380,
+        -200
+      ],
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $json.request_id }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "pending"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "status": "claimed"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task",
+              "displayName": "task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "params_json",
+              "displayName": "params_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ed4b7b32-63ec-46a5-a234-01cee84f6939",
+      "name": "Approved Action Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        620,
+        -200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "5a0deafb-49e4-4f08-ac31-5c2d4bb876bf",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "gmail_reply",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Gmail Reply"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "e64e3db0-d3be-4a7d-844d-1aa4e343943a",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "gmail_send",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Gmail Send"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ec09aa35-0373-4211-8e9a-7529c1af936f",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "calendar_create",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Calendar Create"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "513c84cf-62e9-45ff-a164-943aac208e09",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "calendar_update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Calendar Update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ee4654cb-7f22-45bb-805c-b9a565cb07a8",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "calendar_cancel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Calendar Cancel"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b964d61f-00b4-499b-9787-f4eeac6cb285",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "calendar_meet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Calendar Meet"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "feab409d-c83f-4118-b97a-8405f399f70e",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "drive_upload",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_upload"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6597e9e5-7aa4-49e4-874f-c8fc54272755",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "drive_create_folder",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_create_folder"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "fab5cf64-3f0a-4538-99ae-6fdd1ad99000",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "drive_edit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_edit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "fd4dd9a7-e5a3-40b4-a629-0c8282a773fd",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "drive_rename",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_rename"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "fc887f33-a787-4b64-8925-a8cd49470775",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "drive_delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_delete"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "bae972d0-a4b4-4371-839f-22ac672941d2",
+                    "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                    "rightValue": "drive_move",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive_move"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5ee2ea81-6edf-479a-bba4-b5c48a3410ac",
+      "name": "Gmail Reply Approved",
+      "webhookId": "1c2a82f9-a378-4c78-a251-e7477b8d08a9",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        860,
+        -300
+      ],
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Validate Approved Action').first().json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $('Validate Approved Action').first().json.body }}",
+        "options": {
+          "replyToSenderOnly": true
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "TKeZOxdoNzDJe8oW",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "3f9233e3-c9bd-487f-bebb-2f03b249a439",
+      "name": "Gmail Send Approved",
+      "webhookId": "fd45b0f9-5b07-4cd1-b2d8-1d3e5c2699a4",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        860,
+        -100
+      ],
+      "parameters": {
+        "sendTo": "={{ $('Validate Approved Action').first().json.to }}",
+        "subject": "={{ $('Validate Approved Action').first().json.subject }}",
+        "message": "={{ $('Validate Approved Action').first().json.body }}",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "TKeZOxdoNzDJe8oW",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "ebd42d21-3852-4209-9e80-5b61a696a1c6",
+      "name": "Mark Action Done",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -220
+      ],
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $('Validate Approved Action').first().json.request_id }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "claimed"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Validate Approved Action').first().json.request_id }}",
+            "status": "done"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task",
+              "displayName": "task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "params_json",
+              "displayName": "params_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c5e4c4df-1e90-4e36-ae8f-f825e3935313",
+      "name": "Mark Action Failed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        20
+      ],
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $('Validate Approved Action').first().json.request_id }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "claimed"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Validate Approved Action').first().json.request_id }}",
+            "status": "failed"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task",
+              "displayName": "task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "params_json",
+              "displayName": "params_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a03f1b41-bd9a-4fb2-9400-e0aa16aa2e19",
+      "name": "Send Action Success",
+      "webhookId": "08588ca8-7b4c-4158-b410-6090c375cad7",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        -220
+      ],
+      "parameters": {
+        "chatId": "={{ $('Validate Approved Action').first().json.chat_id }}",
+        "text": "={{ (() => { const action = $(\"Validate Approved Action\").first().json.action; if (action === \"gmail_reply\") return \"Gmail reply sent successfully.\"; if (action === \"gmail_send\") return \"Gmail message sent successfully.\"; if (action.startsWith(\"drive_\")) { try { const item = $(\"Call Drive Integration\").first().json.result || {}; return \"Drive action completed\" + (item.name ? \": \" + item.name : \".\"); } catch { return \"Drive action completed.\"; } } try { return $(\"Call Calendar Integration\").first().json.message || \"Calendar action completed.\"; } catch { return \"Calendar action completed.\"; } })() }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "0c0f08f7-2c89-44ab-9e40-e29a0b5c966a",
+      "name": "Send Action Failure",
+      "webhookId": "3e1eb5a9-7e87-4c4c-9f0f-b26afb01fa8f",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        20
+      ],
+      "parameters": {
+        "chatId": "={{ $('Validate Approved Action').first().json.chat_id }}",
+        "text": "={{ (() => { const action = $(\"Validate Approved Action\").first().json.action; if (action.startsWith(\"gmail_\")) return \"Gmail action failed. The request will not be retried automatically.\"; if (action.startsWith(\"drive_\")) { try { return \"Drive action failed: \" + ($(\"Call Drive Integration\").first().json.error || \"Google Drive request failed.\"); } catch { return \"Drive action failed.\"; } } try { return $(\"Call Calendar Integration\").first().json.error_message || \"Calendar action failed.\"; } catch { return \"Calendar action failed.\"; } })() }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "f9570364-aa0a-4343-903e-fb09483a9da5",
+      "name": "Send Rejected Confirmation",
+      "webhookId": "b4a7859f-5ab7-44f2-b87b-0cb79d702933",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        380,
+        20
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ 'Confirmation rejected: ' + ($json.error?.message || $json.message || 'invalid or expired request') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "d4d6f1ed-ece9-41a9-8a84-b8167383039a",
+      "name": "Is cancel?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -580,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a84a499a-1f0f-4717-9d5a-34047bb52ed3",
+              "leftValue": "={{ $('Telegram Trigger').item.json.callback_query?.data ?? \"\" }}",
+              "rightValue": "cancel:",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d611d313-a2c1-42ec-b26f-6d44f1bdce68",
+      "name": "Get row(s)1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        -340,
+        160
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "pending"
+            },
+            {
+              "keyName": "chat_id",
+              "keyValue": "CONFIGURE_TELEGRAM_CHAT_ID"
+            },
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $('Telegram Trigger').item.json.callback_query.data.split(':')[1] }}"
+            }
+          ]
+        },
+        "limit": 2
+      }
+    },
+    {
+      "id": "fb6a8f99-122f-490f-83e2-ba8802a61274",
+      "name": "Row found?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -100,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a62ec63f-4b7d-48ae-b251-d5e3d4b3ed6a",
+              "leftValue": "={{ $json.request_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e8aebc47-fbf3-497d-9fd5-b37db1a32de3",
+      "name": "Update row(s)1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        140,
+        120
+      ],
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "bqJFyooD3HYmCF5s",
+          "mode": "list",
+          "cachedResultName": "PendingConfirmations",
+          "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $('Get row(s)1').item.json.request_id }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "pending"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Get row(s)1').item.json.request_id }}",
+            "status": "cancelled"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task",
+              "displayName": "task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5cfdeb2e-5f9e-4f5c-948b-4630f561d086",
+      "name": "Send a text message3",
+      "webhookId": "86815f74-0256-43f4-bb03-8f4f99580753",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        380,
+        120
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "=Request cancelled.\n\nTask: {{ $('Get row(s)1').item.json.task }}\nStatus: cancelled",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "beb5b535-2ff5-4eae-b6e1-5e0d9c2975ee",
+      "name": "Is text message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -800,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8ca98207-f5ab-45f4-aa7a-abf5e8951734",
+              "leftValue": "={{ $('Telegram Trigger').first().json.message?.text ?? '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4164bf46-c71d-47f2-b9ff-03fd19de23a9",
+      "name": "Authorized chat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -580,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "52fa5f08-381c-463f-967a-49b102ebd865",
+              "leftValue": "={{ String($('Telegram Trigger').first().json.message?.chat?.id ?? '') }}",
+              "rightValue": "CONFIGURE_TELEGRAM_CHAT_ID",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8ce072a2-32b6-45da-93a3-06186a8ffb55",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -340,
+        500
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "56d574cc-c998-415e-956f-fac2cad0e03b",
+              "name": "text",
+              "value": "={{ $('Telegram Trigger').first().json.message.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "255df173-fe18-4b7d-a20a-2ea9cfc48241",
+      "name": "Call 'Local AI Telegram Assistant'",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        -100,
+        500
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "q8Hl7Ba6n0kid8vn",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/q8Hl7Ba6n0kid8vn",
+          "cachedResultName": "Local AI Telegram Assistant"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "e22a0fcd-75c4-4969-bf16-447f2d936613",
+      "name": "Reject Unsupported or Unauthorized Callback",
+      "webhookId": "36726316-56a0-4c79-921a-70cb8ce9fc4f",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -340,
+        380
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "This callback is unauthorized, unsupported, or no longer valid.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "190ff9d7-1a5e-41c4-8a58-c5bce12e77f7",
+      "name": "Send No Pending Request",
+      "webhookId": "46692a70-d9f9-4f32-96f6-9fcb0cc9263b",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        80
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+        "text": "No pending request was found. It may be expired, cancelled, claimed, or already completed.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "830bdad2-d3be-4be6-929b-137e1a0506f4",
+      "name": "Reject Unauthorized Text User",
+      "webhookId": "de098080-db95-44bf-a9e2-58f5850a0d53",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -340,
+        660
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message?.chat?.id }}",
+        "text": "This Telegram user is not authorized to use the assistant.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "1YWOMTk9bUbeFoHp",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "5d5646e0-76d5-498b-8be9-3df38f80223c",
+      "name": "Prepare Approved Calendar Execution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst validated = $('Validate Approved Action').first().json;\nreturn { json: { ...validated, execution_phase: 'approved', status: 'claimed' } };\n"
+      }
+    },
+    {
+      "id": "5390d1d2-ff7f-4560-b3dc-975f2aa6d4d7",
+      "name": "Call Calendar Integration",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        1060,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "qvWUl6j0e27tsTS7",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/qvWUl6j0e27tsTS7",
+          "cachedResultName": "Google Calendar & Meet - Integration"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "9110cc60-0b9a-43b6-a4cf-372f4b758f8f",
+      "name": "Calendar Action Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "58a3f949-6add-423f-9a76-419b7065dacc",
+              "leftValue": "={{ $json.success === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ceec7894-c8b3-4c65-a5ab-879b6081c2ea",
+      "name": "Prepare Approved Drive Execution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        120
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const validated = $('Validate Approved Action').first().json; return { json: { ...validated, operation: validated.action, parameters: validated.params, execution_phase: 'approved', status: 'claimed' } };"
+      }
+    },
+    {
+      "id": "66605cff-8de0-4df8-a81c-d67e9571d800",
+      "name": "Call Drive Integration",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "onError": "continueErrorOutput",
+      "position": [
+        1360,
+        120
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "kopo2B1MFYN85KZs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/kopo2B1MFYN85KZs",
+          "cachedResultName": "Google Drive - n8n Workspace Only"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b8825bf7-de11-44dd-9bab-03d9849e54ae",
+      "name": "Drive Action Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1600,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "210819a0-eae5-49bc-a0de-ad509033c737",
+              "leftValue": "={{ $json.success === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ebf1b3f2-78f7-4723-98f5-ec0ccf111912",
+      "name": "Require Exactly One Claimed Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "stopWorkflow",
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all();\nif (rows.length !== 1) throw new Error('Claim refused: expected exactly one updated row.');\nconst row = rows[0].json;\nconst approved = $('Validate Approved Action').first().json;\nif (row.request_id !== approved.request_id || row.status !== 'claimed') throw new Error('Claim refused: row identity or status mismatch.');\nif (!Number.isFinite(Date.parse(row.expires_at)) || Date.parse(row.expires_at) <= Date.now()) throw new Error('Claim refused: request expired.');\nreturn rows;"
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Authorized callback?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized callback?": {
+      "main": [
+        [
+          {
+            "node": "Answer Query a callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is text message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Query a callback": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Gmail Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is cancel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Gmail Request": {
+      "main": [
+        [
+          {
+            "node": "Pending Gmail Request Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pending Gmail Request Found?": {
+      "main": [
+        [
+          {
+            "node": "Validate Approved Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send No Pending Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Reply Approved": {
+      "main": [
+        [
+          {
+            "node": "Mark Action Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Action Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Send Approved": {
+      "main": [
+        [
+          {
+            "node": "Mark Action Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Action Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is cancel?": {
+      "main": [
+        [
+          {
+            "node": "Get row(s)1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is text message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s)1": {
+      "main": [
+        [
+          {
+            "node": "Row found?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Row found?1": {
+      "main": [
+        [
+          {
+            "node": "Update row(s)1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send No Pending Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row(s)1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is text message?": {
+      "main": [
+        [
+          {
+            "node": "Authorized chat?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Unsupported or Unauthorized Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized chat?": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Unauthorized Text User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Call 'Local AI Telegram Assistant'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Approved Action": {
+      "main": [
+        [
+          {
+            "node": "Claim Approved Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Rejected Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Approved Request": {
+      "main": [
+        [
+          {
+            "node": "Require Exactly One Claimed Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved Action Router": {
+      "main": [
+        [
+          {
+            "node": "Gmail Reply Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail Send Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Calendar Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Calendar Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Calendar Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Calendar Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Drive Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Drive Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Drive Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Drive Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Drive Execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Approved Drive Execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Action Done": {
+      "main": [
+        [
+          {
+            "node": "Send Action Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Action Failed": {
+      "main": [
+        [
+          {
+            "node": "Send Action Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approved Calendar Execution": {
+      "main": [
+        [
+          {
+            "node": "Call Calendar Integration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Calendar Integration": {
+      "main": [
+        [
+          {
+            "node": "Calendar Action Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Action Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Action Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Mark Action Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Action Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approved Drive Execution": {
+      "main": [
+        [
+          {
+            "node": "Call Drive Integration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Drive Integration": {
+      "main": [
+        [
+          {
+            "node": "Drive Action Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Action Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Action Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Mark Action Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Action Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require Exactly One Claimed Request": {
+      "main": [
+        [
+          {
+            "node": "Approved Action Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timezone": "Asia/Kolkata"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "XaR7y2eaYl29B6Zw",
+      "projectId": "n6YpRDf06tN4V8sD",
+      "project": {
+        "id": "n6YpRDf06tN4V8sD",
+        "name": "Muthuraman M <owner@example.invalid>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-10-22T16:23:55.667Z",
+        "updatedAt": "2026-11-10T09:54:58.721Z"
+      },
+      "createdAt": "2026-10-22T18:35:43.953Z",
+      "updatedAt": "2026-10-22T18:35:43.953Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "6e31a8cc-8104-49b3-b52e-4cdf5137b366",
+    "workflowId": "XaR7y2eaYl29B6Zw",
+    "nodes": [
+      {
+        "id": "1f778a37-3be0-48bf-b993-72fd489302ee",
+        "name": "Telegram Trigger",
+        "webhookId": "e5cb01c3-98b1-4052-ae5e-0ab3951fe401",
+        "type": "n8n-nodes-base.telegramTrigger",
+        "typeVersion": 1.5,
+        "position": [
+          -1240,
+          20
+        ],
+        "parameters": {
+          "updates": [
+            "message",
+            "callback_query"
+          ],
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "8df86165-08ff-45aa-9791-6b3176fc24a8",
+        "name": "Authorized callback?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -1020,
+          20
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "6959052a-7a2b-4511-ad99-5591808174c0",
+                "leftValue": "={{ String($('Telegram Trigger').first().json.callback_query?.from?.id ?? '') }}",
+                "rightValue": "CONFIGURE_TELEGRAM_CHAT_ID",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals",
+                  "name": "filter.operator.equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "6914e71a-18a4-48a0-abbb-e85770522a5e",
+        "name": "Answer Query a callback",
+        "webhookId": "cd781737-3c3e-4c30-adf4-99c981f60044",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "onError": "continueRegularOutput",
+        "position": [
+          -800,
+          -120
+        ],
+        "parameters": {
+          "resource": "callback",
+          "queryId": "={{ $('Telegram Trigger').item.json.callback_query?.id }}",
+          "additionalFields": {
+            "text": "Got it"
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "9912b88f-f635-45a8-bbc4-d29766b0f10b",
+        "name": "If",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -580,
+          -120
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "5a182c2f-c0fa-4e46-b526-fd83803e75e7",
+                "leftValue": "={{ $('Telegram Trigger').item.json.callback_query?.data ?? \"\" }}",
+                "rightValue": "confirm:",
+                "operator": {
+                  "type": "string",
+                  "operation": "startsWith"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "183d581a-c298-4f91-8950-f773b5511eeb",
+        "name": "Get Pending Gmail Request",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "alwaysOutputData": true,
+        "position": [
+          -340,
+          -200
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "status",
+                "keyValue": "pending"
+              },
+              {
+                "keyName": "chat_id",
+                "keyValue": "CONFIGURE_TELEGRAM_CHAT_ID"
+              },
+              {
+                "keyName": "request_id",
+                "keyValue": "={{ $('Telegram Trigger').item.json.callback_query.data.split(':')[1] }}"
+              }
+            ]
+          },
+          "limit": 1
+        }
+      },
+      {
+        "id": "d2640136-7855-4f35-a1bf-f29a6fe528f1",
+        "name": "Pending Gmail Request Found?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -100,
+          -200
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "a62ec63f-4b7d-48ae-b251-d5e3d4b3ed6a",
+                "leftValue": "={{ $json.request_id }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEmpty",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "7fd4a27b-eb48-4ce1-817a-c1ff9e3a34b0",
+        "name": "Validate Approved Action",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "stopWorkflow",
+        "position": [
+          140,
+          -200
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "\nconst row = $input.first().json;\nconst callback = $('Telegram Trigger').first().json.callback_query || {};\nconst fromId = String(callback.from?.id || '').trim();\nconst callbackChatId = String(callback.message?.chat?.id || '').trim();\nif (!fromId || fromId !== String(row.chat_id).trim() || callbackChatId !== String(row.chat_id).trim()) throw new Error('Unauthorized Telegram confirmation.');\nif (row.status !== 'pending') throw new Error('This request is no longer pending.');\nconst expiresAt = new Date(row.expires_at).getTime();\nif (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error('This confirmation has expired.');\nconst allowed = ['gmail_send', 'gmail_reply', 'calendar_create', 'calendar_update', 'calendar_cancel', 'calendar_meet', 'drive_upload', 'drive_create_folder', 'drive_edit', 'drive_rename', 'drive_delete','drive_move'];\nif (!allowed.includes(row.action)) throw new Error('The stored action is not allowed.');\nlet params;\ntry { params = JSON.parse(row.params_json); } catch { throw new Error('The stored parameters are invalid.'); }\nif (!params || typeof params !== 'object' || Array.isArray(params)) throw new Error('The stored parameters are invalid.');\n\nif (row.action === 'gmail_send') {\n  if (typeof params.to !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(params.to) || typeof params.subject !== 'string' || !params.subject.trim() || typeof params.body !== 'string' || !params.body.trim()) throw new Error('The stored Gmail send parameters are invalid.');\n}\nif (row.action === 'gmail_reply') {\n  if (typeof params.message_id !== 'string' || !params.message_id.trim() || params.message_id.includes('@') || typeof params.body !== 'string' || !params.body.trim()) throw new Error('The stored Gmail reply parameters are invalid.');\n}\nif (row.action.startsWith('calendar_')) {\n  if (!params.calendar_id || !params.timezone) throw new Error('The stored Calendar parameters are incomplete.');\n  if (['calendar_create', 'calendar_update'].includes(row.action) && params.start && params.end && new Date(params.end) <= new Date(params.start)) throw new Error('The stored Calendar time range is invalid.');\n  if (['calendar_update', 'calendar_cancel'].includes(row.action) && !params.event_id) throw new Error('The stored Calendar event ID is missing.');\n  if (row.action === 'calendar_meet' && params.meet_existing && !params.event_id) throw new Error('The stored Calendar event ID is missing.');\n}\nif(row.action==='drive_move' && !/^[A-Za-z0-9_-]{1,256}$/.test(params.destination_folder_id||'')) throw new Error('Invalid destination');\nif (row.action.startsWith('drive_')) {\n  if (typeof params !== 'object' || Array.isArray(params)) throw new Error('The stored Drive parameters are invalid.');\n  if (['drive_edit','drive_rename','drive_delete','drive_move'].includes(row.action) && (!params.file_id || !/^[A-Za-z0-9_-]{1,256}$/.test(params.file_id))) throw new Error('The stored Drive file ID is invalid.');\n  if (['drive_upload','drive_create_folder','drive_rename'].includes(row.action) && (typeof params.name !== 'string' || !params.name.trim())) throw new Error('The stored Drive name is invalid.');\n}\n\nreturn [{\n  json: {\n    id: row.id,\n    request_id: row.request_id,\n    chat_id: String(row.chat_id),\n    action: row.action,\n    params,\n    to: params.to || '', subject: params.subject || '', message_id: params.message_id || '', body: params.body || '',\n    priority: row.priority || 'medium', task: row.task || row.action,\n  },\n}];"
+        }
+      },
+      {
+        "id": "eac0cba8-5d04-497b-98cb-422e9ac7b71f",
+        "name": "Claim Approved Request",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "alwaysOutputData": false,
+        "onError": "stopWorkflow",
+        "position": [
+          380,
+          -200
+        ],
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "request_id",
+                "keyValue": "={{ $json.request_id }}"
+              },
+              {
+                "keyName": "status",
+                "keyValue": "pending"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "request_id": "={{ $json.request_id }}",
+              "status": "claimed"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "request_id",
+                "displayName": "request_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "task",
+                "displayName": "task",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "priority",
+                "displayName": "priority",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "chat_id",
+                "displayName": "chat_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "action",
+                "displayName": "action",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "params_json",
+                "displayName": "params_json",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "expires_at",
+                "displayName": "expires_at",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "ed4b7b32-63ec-46a5-a234-01cee84f6939",
+        "name": "Approved Action Router",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          620,
+          -200
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "5a0deafb-49e4-4f08-ac31-5c2d4bb876bf",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "gmail_reply",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Gmail Reply"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "e64e3db0-d3be-4a7d-844d-1aa4e343943a",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "gmail_send",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Gmail Send"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "ec09aa35-0373-4211-8e9a-7529c1af936f",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "calendar_create",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Calendar Create"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "513c84cf-62e9-45ff-a164-943aac208e09",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "calendar_update",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Calendar Update"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "ee4654cb-7f22-45bb-805c-b9a565cb07a8",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "calendar_cancel",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Calendar Cancel"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "b964d61f-00b4-499b-9787-f4eeac6cb285",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "calendar_meet",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Calendar Meet"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "feab409d-c83f-4118-b97a-8405f399f70e",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "drive_upload",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_upload"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "6597e9e5-7aa4-49e4-874f-c8fc54272755",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "drive_create_folder",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_create_folder"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "fab5cf64-3f0a-4538-99ae-6fdd1ad99000",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "drive_edit",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_edit"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "fd4dd9a7-e5a3-40b4-a629-0c8282a773fd",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "drive_rename",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_rename"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "fc887f33-a787-4b64-8925-a8cd49470775",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "drive_delete",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_delete"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 4
+                  },
+                  "conditions": [
+                    {
+                      "id": "bae972d0-a4b4-4371-839f-22ac672941d2",
+                      "leftValue": "={{ $('Validate Approved Action').first().json.action }}",
+                      "rightValue": "drive_move",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "drive_move"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5ee2ea81-6edf-479a-bba4-b5c48a3410ac",
+        "name": "Gmail Reply Approved",
+        "webhookId": "1c2a82f9-a378-4c78-a251-e7477b8d08a9",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2.2,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          860,
+          -300
+        ],
+        "parameters": {
+          "operation": "reply",
+          "messageId": "={{ $('Validate Approved Action').first().json.message_id }}",
+          "emailType": "text",
+          "message": "={{ $('Validate Approved Action').first().json.body }}",
+          "options": {
+            "replyToSenderOnly": true
+          }
+        },
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "TKeZOxdoNzDJe8oW",
+            "name": "Gmail account"
+          }
+        }
+      },
+      {
+        "id": "3f9233e3-c9bd-487f-bebb-2f03b249a439",
+        "name": "Gmail Send Approved",
+        "webhookId": "fd45b0f9-5b07-4cd1-b2d8-1d3e5c2699a4",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2.2,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          860,
+          -100
+        ],
+        "parameters": {
+          "sendTo": "={{ $('Validate Approved Action').first().json.to }}",
+          "subject": "={{ $('Validate Approved Action').first().json.subject }}",
+          "message": "={{ $('Validate Approved Action').first().json.body }}",
+          "options": {}
+        },
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "TKeZOxdoNzDJe8oW",
+            "name": "Gmail account"
+          }
+        }
+      },
+      {
+        "id": "ebd42d21-3852-4209-9e80-5b61a696a1c6",
+        "name": "Mark Action Done",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1100,
+          -220
+        ],
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "request_id",
+                "keyValue": "={{ $('Validate Approved Action').first().json.request_id }}"
+              },
+              {
+                "keyName": "status",
+                "keyValue": "claimed"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "request_id": "={{ $('Validate Approved Action').first().json.request_id }}",
+              "status": "done"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "request_id",
+                "displayName": "request_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "task",
+                "displayName": "task",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "priority",
+                "displayName": "priority",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "chat_id",
+                "displayName": "chat_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "action",
+                "displayName": "action",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "params_json",
+                "displayName": "params_json",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "expires_at",
+                "displayName": "expires_at",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "c5e4c4df-1e90-4e36-ae8f-f825e3935313",
+        "name": "Mark Action Failed",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1100,
+          20
+        ],
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "request_id",
+                "keyValue": "={{ $('Validate Approved Action').first().json.request_id }}"
+              },
+              {
+                "keyName": "status",
+                "keyValue": "claimed"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "request_id": "={{ $('Validate Approved Action').first().json.request_id }}",
+              "status": "failed"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "request_id",
+                "displayName": "request_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "task",
+                "displayName": "task",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "priority",
+                "displayName": "priority",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "chat_id",
+                "displayName": "chat_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "action",
+                "displayName": "action",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "params_json",
+                "displayName": "params_json",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "expires_at",
+                "displayName": "expires_at",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "a03f1b41-bd9a-4fb2-9400-e0aa16aa2e19",
+        "name": "Send Action Success",
+        "webhookId": "08588ca8-7b4c-4158-b410-6090c375cad7",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1340,
+          -220
+        ],
+        "parameters": {
+          "chatId": "={{ $('Validate Approved Action').first().json.chat_id }}",
+          "text": "={{ (() => { const action = $(\"Validate Approved Action\").first().json.action; if (action === \"gmail_reply\") return \"Gmail reply sent successfully.\"; if (action === \"gmail_send\") return \"Gmail message sent successfully.\"; if (action.startsWith(\"drive_\")) { try { const item = $(\"Call Drive Integration\").first().json.result || {}; return \"Drive action completed\" + (item.name ? \": \" + item.name : \".\"); } catch { return \"Drive action completed.\"; } } try { return $(\"Call Calendar Integration\").first().json.message || \"Calendar action completed.\"; } catch { return \"Calendar action completed.\"; } })() }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "0c0f08f7-2c89-44ab-9e40-e29a0b5c966a",
+        "name": "Send Action Failure",
+        "webhookId": "3e1eb5a9-7e87-4c4c-9f0f-b26afb01fa8f",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1340,
+          20
+        ],
+        "parameters": {
+          "chatId": "={{ $('Validate Approved Action').first().json.chat_id }}",
+          "text": "={{ (() => { const action = $(\"Validate Approved Action\").first().json.action; if (action.startsWith(\"gmail_\")) return \"Gmail action failed. The request will not be retried automatically.\"; if (action.startsWith(\"drive_\")) { try { return \"Drive action failed: \" + ($(\"Call Drive Integration\").first().json.error || \"Google Drive request failed.\"); } catch { return \"Drive action failed.\"; } } try { return $(\"Call Calendar Integration\").first().json.error_message || \"Calendar action failed.\"; } catch { return \"Calendar action failed.\"; } })() }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "f9570364-aa0a-4343-903e-fb09483a9da5",
+        "name": "Send Rejected Confirmation",
+        "webhookId": "b4a7859f-5ab7-44f2-b87b-0cb79d702933",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          380,
+          20
+        ],
+        "parameters": {
+          "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "={{ 'Confirmation rejected: ' + ($json.error?.message || $json.message || 'invalid or expired request') }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "d4d6f1ed-ece9-41a9-8a84-b8167383039a",
+        "name": "Is cancel?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -580,
+          300
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "a84a499a-1f0f-4717-9d5a-34047bb52ed3",
+                "leftValue": "={{ $('Telegram Trigger').item.json.callback_query?.data ?? \"\" }}",
+                "rightValue": "cancel:",
+                "operator": {
+                  "type": "string",
+                  "operation": "startsWith"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "d611d313-a2c1-42ec-b26f-6d44f1bdce68",
+        "name": "Get row(s)1",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "alwaysOutputData": true,
+        "position": [
+          -340,
+          160
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "status",
+                "keyValue": "pending"
+              },
+              {
+                "keyName": "chat_id",
+                "keyValue": "CONFIGURE_TELEGRAM_CHAT_ID"
+              },
+              {
+                "keyName": "request_id",
+                "keyValue": "={{ $('Telegram Trigger').item.json.callback_query.data.split(':')[1] }}"
+              }
+            ]
+          },
+          "limit": 2
+        }
+      },
+      {
+        "id": "fb6a8f99-122f-490f-83e2-ba8802a61274",
+        "name": "Row found?1",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -100,
+          160
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "a62ec63f-4b7d-48ae-b251-d5e3d4b3ed6a",
+                "leftValue": "={{ $json.request_id }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEmpty",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "e8aebc47-fbf3-497d-9fd5-b37db1a32de3",
+        "name": "Update row(s)1",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "alwaysOutputData": true,
+        "position": [
+          140,
+          120
+        ],
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "value": "bqJFyooD3HYmCF5s",
+            "mode": "list",
+            "cachedResultName": "PendingConfirmations",
+            "cachedResultUrl": "/projects/n6YpRDf06tN4V8sD/datatables/bqJFyooD3HYmCF5s"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "request_id",
+                "keyValue": "={{ $('Get row(s)1').item.json.request_id }}"
+              },
+              {
+                "keyName": "status",
+                "keyValue": "pending"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "request_id": "={{ $('Get row(s)1').item.json.request_id }}",
+              "status": "cancelled"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "request_id",
+                "displayName": "request_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "task",
+                "displayName": "task",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "priority",
+                "displayName": "priority",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              },
+              {
+                "id": "chat_id",
+                "displayName": "chat_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "readOnly": false,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5cfdeb2e-5f9e-4f5c-948b-4630f561d086",
+        "name": "Send a text message3",
+        "webhookId": "86815f74-0256-43f4-bb03-8f4f99580753",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          380,
+          120
+        ],
+        "parameters": {
+          "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "=Request cancelled.\n\nTask: {{ $('Get row(s)1').item.json.task }}\nStatus: cancelled",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "beb5b535-2ff5-4eae-b6e1-5e0d9c2975ee",
+        "name": "Is text message?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -800,
+          240
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "8ca98207-f5ab-45f4-aa7a-abf5e8951734",
+                "leftValue": "={{ $('Telegram Trigger').first().json.message?.text ?? '' }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEmpty",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "4164bf46-c71d-47f2-b9ff-03fd19de23a9",
+        "name": "Authorized chat?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          -580,
+          500
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "52fa5f08-381c-463f-967a-49b102ebd865",
+                "leftValue": "={{ String($('Telegram Trigger').first().json.message?.chat?.id ?? '') }}",
+                "rightValue": "CONFIGURE_TELEGRAM_CHAT_ID",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals",
+                  "name": "filter.operator.equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "8ce072a2-32b6-45da-93a3-06186a8ffb55",
+        "name": "Edit Fields",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          -340,
+          500
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "56d574cc-c998-415e-956f-fac2cad0e03b",
+                "name": "text",
+                "value": "={{ $('Telegram Trigger').first().json.message.text }}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "255df173-fe18-4b7d-a20a-2ea9cfc48241",
+        "name": "Call 'Local AI Telegram Assistant'",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          -100,
+          500
+        ],
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "q8Hl7Ba6n0kid8vn",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/q8Hl7Ba6n0kid8vn",
+            "cachedResultName": "Local AI Telegram Assistant"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "e22a0fcd-75c4-4969-bf16-447f2d936613",
+        "name": "Reject Unsupported or Unauthorized Callback",
+        "webhookId": "36726316-56a0-4c79-921a-70cb8ce9fc4f",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          -340,
+          380
+        ],
+        "parameters": {
+          "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "This callback is unauthorized, unsupported, or no longer valid.",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "190ff9d7-1a5e-41c4-8a58-c5bce12e77f7",
+        "name": "Send No Pending Request",
+        "webhookId": "46692a70-d9f9-4f32-96f6-9fcb0cc9263b",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          100,
+          80
+        ],
+        "parameters": {
+          "chatId": "={{ $('Telegram Trigger').first().json.callback_query?.message?.chat?.id || 'CONFIGURE_TELEGRAM_CHAT_ID' }}",
+          "text": "No pending request was found. It may be expired, cancelled, claimed, or already completed.",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "830bdad2-d3be-4be6-929b-137e1a0506f4",
+        "name": "Reject Unauthorized Text User",
+        "webhookId": "de098080-db95-44bf-a9e2-58f5850a0d53",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          -340,
+          660
+        ],
+        "parameters": {
+          "chatId": "={{ $('Telegram Trigger').first().json.message?.chat?.id }}",
+          "text": "This Telegram user is not authorized to use the assistant.",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "1YWOMTk9bUbeFoHp",
+            "name": "Telegram account"
+          }
+        }
+      },
+      {
+        "id": "5d5646e0-76d5-498b-8be9-3df38f80223c",
+        "name": "Prepare Approved Calendar Execution",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          820,
+          300
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "\nconst validated = $('Validate Approved Action').first().json;\nreturn { json: { ...validated, execution_phase: 'approved', status: 'claimed' } };\n"
+        }
+      },
+      {
+        "id": "5390d1d2-ff7f-4560-b3dc-975f2aa6d4d7",
+        "name": "Call Calendar Integration",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "retryOnFail": false,
+        "onError": "continueErrorOutput",
+        "position": [
+          1060,
+          300
+        ],
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "qvWUl6j0e27tsTS7",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/qvWUl6j0e27tsTS7",
+            "cachedResultName": "Google Calendar & Meet - Integration"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "9110cc60-0b9a-43b6-a4cf-372f4b758f8f",
+        "name": "Calendar Action Succeeded?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1300,
+          300
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "58a3f949-6add-423f-9a76-419b7065dacc",
+                "leftValue": "={{ $json.success === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "ceec7894-c8b3-4c65-a5ab-879b6081c2ea",
+        "name": "Prepare Approved Drive Execution",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1120,
+          120
+        ],
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const validated = $('Validate Approved Action').first().json; return { json: { ...validated, operation: validated.action, parameters: validated.params, execution_phase: 'approved', status: 'claimed' } };"
+        }
+      },
+      {
+        "id": "66605cff-8de0-4df8-a81c-d67e9571d800",
+        "name": "Call Drive Integration",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.3,
+        "onError": "continueErrorOutput",
+        "position": [
+          1360,
+          120
+        ],
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "kopo2B1MFYN85KZs",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/kopo2B1MFYN85KZs",
+            "cachedResultName": "Google Drive - n8n Workspace Only"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "b8825bf7-de11-44dd-9bab-03d9849e54ae",
+        "name": "Drive Action Succeeded?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1600,
+          120
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "210819a0-eae5-49bc-a0de-ad509033c737",
+                "leftValue": "={{ $json.success === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "ebf1b3f2-78f7-4723-98f5-ec0ccf111912",
+        "name": "Require Exactly One Claimed Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "stopWorkflow",
+        "position": [
+          1200,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const rows = $input.all();\nif (rows.length !== 1) throw new Error('Claim refused: expected exactly one updated row.');\nconst row = rows[0].json;\nconst approved = $('Validate Approved Action').first().json;\nif (row.request_id !== approved.request_id || row.status !== 'claimed') throw new Error('Claim refused: row identity or status mismatch.');\nif (!Number.isFinite(Date.parse(row.expires_at)) || Date.parse(row.expires_at) <= Date.now()) throw new Error('Claim refused: request expired.');\nreturn rows;"
+        }
+      }
+    ],
+    "connections": {
+      "Telegram Trigger": {
+        "main": [
+          [
+            {
+              "node": "Authorized callback?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Authorized callback?": {
+        "main": [
+          [
+            {
+              "node": "Answer Query a callback",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Is text message?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Answer Query a callback": {
+        "main": [
+          [
+            {
+              "node": "If",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "If": {
+        "main": [
+          [
+            {
+              "node": "Get Pending Gmail Request",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Is cancel?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Pending Gmail Request": {
+        "main": [
+          [
+            {
+              "node": "Pending Gmail Request Found?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pending Gmail Request Found?": {
+        "main": [
+          [
+            {
+              "node": "Validate Approved Action",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Send No Pending Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gmail Reply Approved": {
+        "main": [
+          [
+            {
+              "node": "Mark Action Done",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark Action Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gmail Send Approved": {
+        "main": [
+          [
+            {
+              "node": "Mark Action Done",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark Action Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is cancel?": {
+        "main": [
+          [
+            {
+              "node": "Get row(s)1",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Is text message?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get row(s)1": {
+        "main": [
+          [
+            {
+              "node": "Row found?1",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Row found?1": {
+        "main": [
+          [
+            {
+              "node": "Update row(s)1",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Send No Pending Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Update row(s)1": {
+        "main": [
+          [
+            {
+              "node": "Send a text message3",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is text message?": {
+        "main": [
+          [
+            {
+              "node": "Authorized chat?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Reject Unsupported or Unauthorized Callback",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Authorized chat?": {
+        "main": [
+          [
+            {
+              "node": "Edit Fields",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Reject Unauthorized Text User",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Edit Fields": {
+        "main": [
+          [
+            {
+              "node": "Call 'Local AI Telegram Assistant'",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Approved Action": {
+        "main": [
+          [
+            {
+              "node": "Claim Approved Request",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Send Rejected Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Claim Approved Request": {
+        "main": [
+          [
+            {
+              "node": "Require Exactly One Claimed Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Approved Action Router": {
+        "main": [
+          [
+            {
+              "node": "Gmail Reply Approved",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Gmail Send Approved",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Calendar Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Calendar Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Calendar Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Calendar Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Drive Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Drive Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Drive Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Drive Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Drive Execution",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Approved Drive Execution",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Mark Action Done": {
+        "main": [
+          [
+            {
+              "node": "Send Action Success",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Mark Action Failed": {
+        "main": [
+          [
+            {
+              "node": "Send Action Failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Approved Calendar Execution": {
+        "main": [
+          [
+            {
+              "node": "Call Calendar Integration",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call Calendar Integration": {
+        "main": [
+          [
+            {
+              "node": "Calendar Action Succeeded?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark Action Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calendar Action Succeeded?": {
+        "main": [
+          [
+            {
+              "node": "Mark Action Done",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark Action Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Approved Drive Execution": {
+        "main": [
+          [
+            {
+              "node": "Call Drive Integration",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call Drive Integration": {
+        "main": [
+          [
+            {
+              "node": "Drive Action Succeeded?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark Action Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drive Action Succeeded?": {
+        "main": [
+          [
+            {
+              "node": "Mark Action Done",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mark Action Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Require Exactly One Claimed Request": {
+        "main": [
+          [
+            {
+              "node": "Approved Action Router",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Muthuraman M",
+    "name": "Telegram Confirmation Listener",
+    "description": null,
+    "autosaved": false,
+    "createdAt": "2026-11-17T19:22:40.503Z",
+    "updatedAt": "2026-11-18T04:47:24Z",
+    "workflowPublishHistory": [
+      {
+        "id": 60,
+        "workflowId": "XaR7y2eaYl29B6Zw",
+        "versionId": "6e31a8cc-8104-49b3-b52e-4cdf5137b366",
+        "event": "activated",
+        "userId": "00c04225-26ea-4a36-b066-a818947770fe",
+        "createdAt": "2026-11-18T04:47:24.319Z"
+      }
+    ]
+  }
+}

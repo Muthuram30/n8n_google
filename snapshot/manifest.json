@@ -1,0 +1,71 @@
+{
+  "exportedAtUtc": "2026-11-26T20:20:09.4970877Z",
+  "apiBaseUrl": "http://localhost:5678/api/v1",
+  "workflowCount": 8,
+  "workflows": [
+    {
+      "id": "5rJY5nvpVkLWqG2g",
+      "name": "Gmail Test-Telegram Confirmation Listener",
+      "active": true,
+      "createdAt": "2026-11-15T07:33:33.452Z",
+      "updatedAt": "2026-11-17T08:21:41.993Z",
+      "file": "workflows/Gmail Test-Telegram Confirmation Listener--5rJY5nvpVkLWqG2g.json"
+    },
+    {
+      "id": "C4xIZ1HK2skk9785",
+      "name": "PostgreSQL - Assistant Memory",
+      "active": false,
+      "createdAt": "2026-11-15T16:24:25.479Z",
+      "updatedAt": "2026-11-15T16:24:25.479Z",
+      "file": "workflows/PostgreSQL - Assistant Memory--C4xIZ1HK2skk9785.json"
+    },
+    {
+      "id": "FiSpj2PR2FkZdlZZ",
+      "name": "Personal AI - n8n Chat Interface",
+      "active": true,
+      "createdAt": "2026-11-15T16:36:28.238Z",
+      "updatedAt": "2026-11-26T02:15:06.999Z",
+      "file": "workflows/Personal AI - n8n Chat Interface--FiSpj2PR2FkZdlZZ.json"
+    },
+    {
+      "id": "XaR7y2eaYl29B6Zw",
+      "name": "Telegram Confirmation Listener",
+      "active": true,
+      "createdAt": "2026-10-22T18:35:43.952Z",
+      "updatedAt": "2026-11-17T19:22:40.502Z",
+      "file": "workflows/Telegram Confirmation Listener--XaR7y2eaYl29B6Zw.json"
+    },
+    {
+      "id": "Yw2ByPZ6uOlmQKAF",
+      "name": "Google Classroom - Integration",
+      "active": true,
+      "createdAt": "2026-11-15T16:23:50.5Z",
+      "updatedAt": "2026-11-26T12:26:32.975Z",
+      "file": "workflows/Google Classroom - Integration--Yw2ByPZ6uOlmQKAF.json"
+    },
+    {
+      "id": "kopo2B1MFYN85KZs",
+      "name": "Google Drive - n8n Workspace Only",
+      "active": true,
+      "createdAt": "2026-11-15T16:24:11.9Z",
+      "updatedAt": "2026-11-26T12:05:04.629Z",
+      "file": "workflows/Google Drive - n8n Workspace Only--kopo2B1MFYN85KZs.json"
+    },
+    {
+      "id": "q8Hl7Ba6n0kid8vn",
+      "name": "Local AI Telegram Assistant",
+      "active": true,
+      "createdAt": "2026-10-22T16:38:48.218Z",
+      "updatedAt": "2026-11-26T20:17:30.285Z",
+      "file": "workflows/Local AI Telegram Assistant--q8Hl7Ba6n0kid8vn.json"
+    },
+    {
+      "id": "qvWUl6j0e27tsTS7",
+      "name": "Google Calendar & Meet - Integration",
+      "active": true,
+      "createdAt": "2026-11-15T16:20:21.948Z",
+      "updatedAt": "2026-11-26T12:26:26.597Z",
+      "file": "workflows/Google Calendar & Meet - Integration--qvWUl6j0e27tsTS7.json"
+    }
+  ]
+}

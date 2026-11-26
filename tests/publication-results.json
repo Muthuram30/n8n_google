@@ -1,0 +1,38 @@
+[
+  {
+    "Name": "Google Calendar & Meet - Integration",
+    "ID": "qvWUl6j0e27tsTS7",
+    "Nodes": 35,
+    "Published": true
+  },
+  {
+    "Name": "Google Drive - n8n Workspace Only",
+    "ID": "kopo2B1MFYN85KZs",
+    "Nodes": 36,
+    "Published": true
+  },
+  {
+    "Name": "Google Classroom - Integration",
+    "ID": "Yw2ByPZ6uOlmQKAF",
+    "Nodes": 20,
+    "Published": true
+  },
+  {
+    "Name": "Telegram Confirmation Listener",
+    "ID": "XaR7y2eaYl29B6Zw",
+    "Nodes": 35,
+    "Published": true
+  },
+  {
+    "Name": "Local AI Telegram Assistant",
+    "ID": "q8Hl7Ba6n0kid8vn",
+    "Nodes": 32,
+    "Published": true
+  },
+  {
+    "Name": "Personal AI - n8n Chat Interface",
+    "ID": "FiSpj2PR2FkZdlZZ",
+    "Nodes": 5,
+    "Published": true
+  }
+]
