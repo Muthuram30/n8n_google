@@ -1,162 +1,162 @@
 [
-  {
-    "sha256": "6211B1A430AA8888D9D8692A932F854FA107A7FCE30AE225A76F84C06FBEB380",
-    "file": ".gitattributes"
-  },
-  {
-    "sha256": "359CF4210880AF073DA9371D78C4EE42B719FBEBC8F72CF381CC348D5B7B0E0A",
-    "file": ".gitignore"
-  },
-  {
-    "sha256": "FA6DFB43F881F3C826AA1964FC2836590486DC39ED47DE2F06ACAF2DE62CDCCE",
-    "file": "build-priority-fix.js"
-  },
-  {
-    "sha256": "689CA1D303DA5503B4471AABEA1F3F07E279CE74DBF93261AD349EAD98D12E0B",
-    "file": "compose.yaml"
-  },
-  {
-    "sha256": "86DD5C7F9D5C5496657DB9A459B81D17062033EF5C5C738E80DE9A2C8EB9F9B1",
-    "file": "deploy-middleware-update.ps1"
-  },
-  {
-    "sha256": "41331D74772074D3E3C920F857E786E9151322105D29BD201FDC0860ABCD3174",
-    "file": "GITHUB-PUSH.md"
-  },
-  {
-    "sha256": "F4AD005D3CEE51EE2329F7A0C78D4EFC516E2DA98EC07345F7E7CDF20A6F9129",
-    "file": "priority.js"
-  },
-  {
-    "sha256": "0F475785F46FD6938A4ADC03AD87C1362A3B4988904468FFB340DAE250BF60EA",
-    "file": "README.md"
-  },
-  {
-    "sha256": "5B59CB1027FC38D04782FC9C8C57B51BBC559F3574DE7FE015A0706AB7501659",
-    "file": "setup-personal-ai.ps1"
-  },
-  {
-    "sha256": "9BE58074C3231DA5558047B22B2F4C7BD4CA781DF571D8DDDBC99372FF03DA67",
-    "file": "STATUS.md"
-  },
-  {
-    "sha256": "9246C2F66AC4D9893FF1C1E0D5EC8F5209D107C4C967C21524DDA12F70334CD7",
-    "file": "middleware/.dockerignore"
-  },
-  {
-    "sha256": "B1AD4882C67BBAA26B783E5F51DB4AD35FC727D86312FA4FE2336B134E5A4605",
-    "file": "middleware/.env.example"
-  },
-  {
-    "sha256": "0983C4E651CA5B63B518CC8CBC5C18866BBE041BD735FCA3DEB07FF5918999DD",
-    "file": "middleware/Dockerfile"
-  },
-  {
-    "sha256": "30B163235E0F002B02ABDD1F75B2209F5B88BA301860A7BF9CC89B2873EB61E0",
-    "file": "middleware/main.py"
-  },
-  {
-    "sha256": "7B74969E018109C08A7D0C24EC8EF3156D1D7482E58C16D8A36377A313A1100B",
-    "file": "middleware/requirements.txt"
-  },
-  {
-    "sha256": "0A6C7867D45CBEA1E4DBB6456AF867351899C0FB1F76643F060D9ED975EA916D",
-    "file": "middleware/router.py"
-  },
-  {
-    "sha256": "ED72E9298B0931A8266BD261020DE24C5805F20055E5FA3795A8E0572D81596F",
-    "file": "middleware/schemas.py"
-  },
-  {
-    "sha256": "B8BABF53A099461531E8F22F21D089AEA88E4CC7526FBADDD8BDFD2627F9E1CF",
-    "file": "middleware/source-hashes.json"
-  },
-  {
-    "sha256": "D6BF26818C41F7A40157978E55FBF73091CD686C4B1CDCDECB01E3591F39488A",
-    "file": "middleware/test_repair.py"
-  },
-  {
-    "sha256": "80C3DBD62966D81B8F1CE97A7EA7263485399C3B0EC148ECF4C23E2A9A098C16",
-    "file": "middleware/test_setup.py"
-  },
-  {
-    "sha256": "344D304D7E3FD762256401F1AF212801BEAE24CE20400AA8C00C807AEAF34406",
-    "file": "scripts/apply-priority-draft.ps1"
-  },
-  {
-    "sha256": "0495D98EC85CBA43268BF5F9A6C99EEF8690E5FCBB69E517284EA562FB079C8F",
-    "file": "scripts/backup-n8n-workflows.ps1"
-  },
-  {
-    "sha256": "738BA5FDD305449C99738E3F50F1CE7DF8994E7BEA33A625F65144CBF4F9A337",
-    "file": "scripts/clear-completed.ps1"
-  },
-  {
-    "sha256": "27BFFC5123C94152C9E002E033A15002B0CE0ECA3FE9ACCE6E06CA60A72C1BC0",
-    "file": "scripts/package-release.ps1"
-  },
-  {
-    "sha256": "733C02FB255056027C66F662DA3568443E1D00128C645B1DCAA3ED7318FA3FF3",
-    "file": "scripts/test-personal-ai-reads.ps1"
-  },
-  {
-    "sha256": "BB5C098F76624742EFC5E17DDBA905FD0A5F23BC7A37E596D3FACED540FC7A34",
-    "file": "scripts/test-priority-model.ps1"
-  },
-  {
-    "sha256": "144EC6FF7701AAD90C4A1A22849CB8F3CC67632CFC9F6BE445B5E6E2A8D7EE37",
-    "file": "snapshot/manifest.json"
-  },
-  {
-    "sha256": "FCE1AC91602E307F5688398AACDC8F9AF2289F856AD9D54D04EF4F5EB46375F1",
-    "file": "snapshot/workflows/Gmail Test-Telegram Confirmation Listener--5rJY5nvpVkLWqG2g.json"
-  },
-  {
-    "sha256": "CD40B8F8158C4ED68703E6834C65B3CA855B970664658EAFAF18EFD650DD1B3F",
-    "file": "snapshot/workflows/Google Calendar & Meet - Integration--qvWUl6j0e27tsTS7.json"
-  },
-  {
-    "sha256": "0FE48BF2425225AC88D27D9AB392137725C71CD90DFAA533665F0C90347B0C7A",
-    "file": "snapshot/workflows/Google Classroom - Integration--Yw2ByPZ6uOlmQKAF.json"
-  },
-  {
-    "sha256": "EAD43AD254ED36A52E0D0BC6F970B18793719BD8A48E6F670F323B6BBB51EF1B",
-    "file": "snapshot/workflows/Google Drive - n8n Workspace Only--kopo2B1MFYN85KZs.json"
-  },
-  {
-    "sha256": "CEC9BB2986E7EA34EF8E2EBB6050AB27A5AB54ADB8CB2EBFAB4CCFB4EEA6BAF3",
-    "file": "snapshot/workflows/Local AI Telegram Assistant--q8Hl7Ba6n0kid8vn.json"
-  },
-  {
-    "sha256": "4C3C02E0D553B655F70FC37675E7B1FA5F53377E9CB94998D3C82FF026E53B7D",
-    "file": "snapshot/workflows/Personal AI - n8n Chat Interface--FiSpj2PR2FkZdlZZ.json"
-  },
-  {
-    "sha256": "2E915B9BAEE179D2E477C24080786A2925168DA62FDA1105AE1AD89713BF2CE6",
-    "file": "snapshot/workflows/PostgreSQL - Assistant Memory--C4xIZ1HK2skk9785.json"
-  },
-  {
-    "sha256": "C01C4BAA7631D1C91C509957F44C3DD239273DC8F5115810A12B8D2C8865CCDC",
-    "file": "snapshot/workflows/Telegram Confirmation Listener--XaR7y2eaYl29B6Zw.json"
-  },
-  {
-    "sha256": "B40810487E753509E9F7DCE301DFB0AD88D337DB9F305B6D6193F81B17937DC2",
-    "file": "tests/build-model-cases.js"
-  },
-  {
-    "sha256": "E5F4413CABB6518836B5F832FCDABAD72D908598D7DD3515D4909150505C8EA3",
-    "file": "tests/model-priority-results.json"
-  },
-  {
-    "sha256": "CCBBBD4E6506EDCE9B1A3D5A7EA469C7E9DC4D0D81C579AB2F3213A07749A982",
-    "file": "tests/priority.test.js"
-  },
-  {
-    "sha256": "65D6EF9A5FA6DD0CEE78F40A2F42FA6708F8CA093EB5A18425C6DE72E57953F1",
-    "file": "tests/publication-results.json"
-  },
-  {
-    "file": "LICENSE",
-    "sha256": "16BA667BB71B8622285A28FFE52F0A74DBA1ECBFA6DDF1D3B41FFCAFC9028A99"
-  }
+    {
+        "sha256":  "6211B1A430AA8888D9D8692A932F854FA107A7FCE30AE225A76F84C06FBEB380",
+        "file":  ".gitattributes"
+    },
+    {
+        "sha256":  "359CF4210880AF073DA9371D78C4EE42B719FBEBC8F72CF381CC348D5B7B0E0A",
+        "file":  ".gitignore"
+    },
+    {
+        "sha256":  "FA6DFB43F881F3C826AA1964FC2836590486DC39ED47DE2F06ACAF2DE62CDCCE",
+        "file":  "build-priority-fix.js"
+    },
+    {
+        "sha256":  "689CA1D303DA5503B4471AABEA1F3F07E279CE74DBF93261AD349EAD98D12E0B",
+        "file":  "compose.yaml"
+    },
+    {
+        "sha256":  "86DD5C7F9D5C5496657DB9A459B81D17062033EF5C5C738E80DE9A2C8EB9F9B1",
+        "file":  "deploy-middleware-update.ps1"
+    },
+    {
+        "sha256":  "41331D74772074D3E3C920F857E786E9151322105D29BD201FDC0860ABCD3174",
+        "file":  "GITHUB-PUSH.md"
+    },
+    {
+        "sha256":  "F4AD005D3CEE51EE2329F7A0C78D4EFC516E2DA98EC07345F7E7CDF20A6F9129",
+        "file":  "priority.js"
+    },
+    {
+        "sha256":  "82F0EFBF26285BA21852D3AEEBA93851FC3BAE6E5CFD68945B64AF32574DCD84",
+        "file":  "README.md"
+    },
+    {
+        "sha256":  "5B59CB1027FC38D04782FC9C8C57B51BBC559F3574DE7FE015A0706AB7501659",
+        "file":  "setup-personal-ai.ps1"
+    },
+    {
+        "sha256":  "9BE58074C3231DA5558047B22B2F4C7BD4CA781DF571D8DDDBC99372FF03DA67",
+        "file":  "STATUS.md"
+    },
+    {
+        "sha256":  "9246C2F66AC4D9893FF1C1E0D5EC8F5209D107C4C967C21524DDA12F70334CD7",
+        "file":  "middleware/.dockerignore"
+    },
+    {
+        "sha256":  "B1AD4882C67BBAA26B783E5F51DB4AD35FC727D86312FA4FE2336B134E5A4605",
+        "file":  "middleware/.env.example"
+    },
+    {
+        "sha256":  "0983C4E651CA5B63B518CC8CBC5C18866BBE041BD735FCA3DEB07FF5918999DD",
+        "file":  "middleware/Dockerfile"
+    },
+    {
+        "sha256":  "30B163235E0F002B02ABDD1F75B2209F5B88BA301860A7BF9CC89B2873EB61E0",
+        "file":  "middleware/main.py"
+    },
+    {
+        "sha256":  "7B74969E018109C08A7D0C24EC8EF3156D1D7482E58C16D8A36377A313A1100B",
+        "file":  "middleware/requirements.txt"
+    },
+    {
+        "sha256":  "0A6C7867D45CBEA1E4DBB6456AF867351899C0FB1F76643F060D9ED975EA916D",
+        "file":  "middleware/router.py"
+    },
+    {
+        "sha256":  "ED72E9298B0931A8266BD261020DE24C5805F20055E5FA3795A8E0572D81596F",
+        "file":  "middleware/schemas.py"
+    },
+    {
+        "sha256":  "B8BABF53A099461531E8F22F21D089AEA88E4CC7526FBADDD8BDFD2627F9E1CF",
+        "file":  "middleware/source-hashes.json"
+    },
+    {
+        "sha256":  "D6BF26818C41F7A40157978E55FBF73091CD686C4B1CDCDECB01E3591F39488A",
+        "file":  "middleware/test_repair.py"
+    },
+    {
+        "sha256":  "80C3DBD62966D81B8F1CE97A7EA7263485399C3B0EC148ECF4C23E2A9A098C16",
+        "file":  "middleware/test_setup.py"
+    },
+    {
+        "sha256":  "344D304D7E3FD762256401F1AF212801BEAE24CE20400AA8C00C807AEAF34406",
+        "file":  "scripts/apply-priority-draft.ps1"
+    },
+    {
+        "sha256":  "0495D98EC85CBA43268BF5F9A6C99EEF8690E5FCBB69E517284EA562FB079C8F",
+        "file":  "scripts/backup-n8n-workflows.ps1"
+    },
+    {
+        "sha256":  "738BA5FDD305449C99738E3F50F1CE7DF8994E7BEA33A625F65144CBF4F9A337",
+        "file":  "scripts/clear-completed.ps1"
+    },
+    {
+        "sha256":  "27BFFC5123C94152C9E002E033A15002B0CE0ECA3FE9ACCE6E06CA60A72C1BC0",
+        "file":  "scripts/package-release.ps1"
+    },
+    {
+        "sha256":  "733C02FB255056027C66F662DA3568443E1D00128C645B1DCAA3ED7318FA3FF3",
+        "file":  "scripts/test-personal-ai-reads.ps1"
+    },
+    {
+        "sha256":  "BB5C098F76624742EFC5E17DDBA905FD0A5F23BC7A37E596D3FACED540FC7A34",
+        "file":  "scripts/test-priority-model.ps1"
+    },
+    {
+        "sha256":  "144EC6FF7701AAD90C4A1A22849CB8F3CC67632CFC9F6BE445B5E6E2A8D7EE37",
+        "file":  "snapshot/manifest.json"
+    },
+    {
+        "sha256":  "FCE1AC91602E307F5688398AACDC8F9AF2289F856AD9D54D04EF4F5EB46375F1",
+        "file":  "snapshot/workflows/Gmail Test-Telegram Confirmation Listener--5rJY5nvpVkLWqG2g.json"
+    },
+    {
+        "sha256":  "CD40B8F8158C4ED68703E6834C65B3CA855B970664658EAFAF18EFD650DD1B3F",
+        "file":  "snapshot/workflows/Google Calendar \u0026 Meet - Integration--qvWUl6j0e27tsTS7.json"
+    },
+    {
+        "sha256":  "0FE48BF2425225AC88D27D9AB392137725C71CD90DFAA533665F0C90347B0C7A",
+        "file":  "snapshot/workflows/Google Classroom - Integration--Yw2ByPZ6uOlmQKAF.json"
+    },
+    {
+        "sha256":  "EAD43AD254ED36A52E0D0BC6F970B18793719BD8A48E6F670F323B6BBB51EF1B",
+        "file":  "snapshot/workflows/Google Drive - n8n Workspace Only--kopo2B1MFYN85KZs.json"
+    },
+    {
+        "sha256":  "CEC9BB2986E7EA34EF8E2EBB6050AB27A5AB54ADB8CB2EBFAB4CCFB4EEA6BAF3",
+        "file":  "snapshot/workflows/Local AI Telegram Assistant--q8Hl7Ba6n0kid8vn.json"
+    },
+    {
+        "sha256":  "4C3C02E0D553B655F70FC37675E7B1FA5F53377E9CB94998D3C82FF026E53B7D",
+        "file":  "snapshot/workflows/Personal AI - n8n Chat Interface--FiSpj2PR2FkZdlZZ.json"
+    },
+    {
+        "sha256":  "2E915B9BAEE179D2E477C24080786A2925168DA62FDA1105AE1AD89713BF2CE6",
+        "file":  "snapshot/workflows/PostgreSQL - Assistant Memory--C4xIZ1HK2skk9785.json"
+    },
+    {
+        "sha256":  "C01C4BAA7631D1C91C509957F44C3DD239273DC8F5115810A12B8D2C8865CCDC",
+        "file":  "snapshot/workflows/Telegram Confirmation Listener--XaR7y2eaYl29B6Zw.json"
+    },
+    {
+        "sha256":  "B40810487E753509E9F7DCE301DFB0AD88D337DB9F305B6D6193F81B17937DC2",
+        "file":  "tests/build-model-cases.js"
+    },
+    {
+        "sha256":  "E5F4413CABB6518836B5F832FCDABAD72D908598D7DD3515D4909150505C8EA3",
+        "file":  "tests/model-priority-results.json"
+    },
+    {
+        "sha256":  "CCBBBD4E6506EDCE9B1A3D5A7EA469C7E9DC4D0D81C579AB2F3213A07749A982",
+        "file":  "tests/priority.test.js"
+    },
+    {
+        "sha256":  "65D6EF9A5FA6DD0CEE78F40A2F42FA6708F8CA093EB5A18425C6DE72E57953F1",
+        "file":  "tests/publication-results.json"
+    },
+    {
+        "file":  "LICENSE",
+        "sha256":  "16BA667BB71B8622285A28FFE52F0A74DBA1ECBFA6DDF1D3B41FFCAFC9028A99"
+    }
 ]
