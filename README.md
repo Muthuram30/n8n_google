@@ -288,7 +288,24 @@ These are prior completed tests; the setup wizard does not replay Google mutatio
 
 ## Backup, recovery and package contents
 
-`snapshot/workflows` and the ZIP's top-level `workflows` hold complete sanitized definitions. Credential references are present where exported; credential secrets and the n8n API key are excluded. JSON schemas and middleware route contracts are code, not secrets. The ZIP includes setup scripts, documentation, middleware source, tests and SHA256SUMS.json; no `.env`, venv, logs, node_modules or row archives.
+The public files in `snapshot/workflows` are import templates. They use placeholders for the Telegram owner chat ID, the private Drive root folder and the owner email in export metadata.
+
+Before importing new or empty drafts with `setup-personal-ai.ps1`, set the private values in the current PowerShell session:
+
+```powershell
+$env:N8N_TELEGRAM_CHAT_ID = Read-Host 'Telegram owner chat ID'
+$env:N8N_DRIVE_ROOT_FOLDER_ID = Read-Host 'ID of the private n8n Drive folder'
+```
+
+The setup script inserts these values into the draft it sends to the local n8n instance. For a manual import, replace `CONFIGURE_TELEGRAM_CHAT_ID` and `CONFIGURE_N8N_DRIVE_ROOT_FOLDER_ID` in a private copy before importing. Rebind credentials in n8n and clear the session variables after setup:
+
+```powershell
+Remove-Item Env:N8N_TELEGRAM_CHAT_ID, Env:N8N_DRIVE_ROOT_FOLDER_ID
+```
+
+Keep operational backup ZIPs private. They can contain instance-specific values in workflow parameters and code. Review exports and screenshots before publishing a new snapshot.
+
+The release ZIP's top-level `workflows` contains the exported workflow definitions. Credential references are present where exported; credential secrets and the n8n API key are excluded. JSON schemas and middleware route contracts are code, not secrets. The ZIP includes setup scripts, documentation, middleware source, tests and SHA256SUMS.json; no `.env`, venv, logs, node_modules or row archives.
 
 ```powershell
 # Standalone workflow backup

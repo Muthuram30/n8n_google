@@ -98,8 +98,33 @@ try{
  if(!$backup.Verified){throw 'Verified backup required'}
  $idMap=@{};$selected=@($manifest.workflows|Where-Object{$_.name -in $names})
  foreach($def in $manifest.workflows){$match=@($all|Where-Object name -eq $def.name);if($match.Count -gt 1){throw 'Duplicate workflow names need manual resolution'};if($match.Count -eq 1){$idMap[$def.id]=$match[0].id}}
+ # Resolve private settings before creating any workflow drafts.
+ $draftSources=@{}
+ $telegramChatId=([string]$env:N8N_TELEGRAM_CHAT_ID).Trim()
+ $driveRootFolderId=([string]$env:N8N_DRIVE_ROOT_FOLDER_ID).Trim()
  foreach($def in $selected){
-  if(!$idMap[$def.id]){if(!$ImportNew){throw ('Missing '+$def.name+'. Use -ImportNew only on a fresh installation.')};$n=Api '/workflows' 'POST' @{name=$def.name;nodes=@();connections=@{};settings=@{executionOrder='v1'}};$idMap[$def.id]=$n.id}
+  if($idMap[$def.id]){
+   $live=Api ('/workflows/'+$idMap[$def.id])
+   if($live.nodes.Count -gt 0){Write-Host ('Preserved existing workflow: '+$def.name);continue}
+  }elseif(!$ImportNew){
+   throw ('Missing '+$def.name+'. Use -ImportNew only on a fresh installation.')
+  }
+  $sourceText=Get-Content (Join-Path "$PSScriptRoot/snapshot" $def.file) -Raw
+  if($sourceText.Contains('CONFIGURE_TELEGRAM_CHAT_ID')){
+   if($telegramChatId -notmatch '^-?[1-9][0-9]{0,15}$'){throw 'Set N8N_TELEGRAM_CHAT_ID in your PowerShell session before importing the Telegram drafts.'}
+   $sourceText=$sourceText.Replace('CONFIGURE_TELEGRAM_CHAT_ID',$telegramChatId)
+  }
+  if($sourceText.Contains('CONFIGURE_N8N_DRIVE_ROOT_FOLDER_ID')){
+   if($driveRootFolderId -notmatch '^[A-Za-z0-9_-]{10,}$'){throw 'Set N8N_DRIVE_ROOT_FOLDER_ID to your private n8n folder ID before importing the Drive draft.'}
+   $sourceText=$sourceText.Replace('CONFIGURE_N8N_DRIVE_ROOT_FOLDER_ID',$driveRootFolderId)
+  }
+  $draftSources[$def.id]=$sourceText|ConvertFrom-Json
+ }
+ foreach($def in $selected){
+  if(!$idMap[$def.id]){
+   $n=Api '/workflows' 'POST' @{name=$def.name;nodes=@();connections=@{};settings=@{executionOrder='v1'}}
+   $idMap[$def.id]=$n.id
+  }
  }
  $tables=@(Read-All '/data-tables');$table=@($tables|Where-Object name -eq 'PendingConfirmations')
  if($table.Count -eq 0 -and $ImportNew){
@@ -108,9 +133,10 @@ try{
  }
  if($table.Count -ne 1){throw 'Expected exactly one PendingConfirmations table. Resolve duplicates manually.'}
  foreach($def in $selected){
-  $live=Api ('/workflows/'+$idMap[$def.id]);$source=Get-Content (Join-Path "$PSScriptRoot/snapshot" $def.file) -Raw|ConvertFrom-Json
+  if(!$draftSources.ContainsKey($def.id)){continue}
+  $live=Api ('/workflows/'+$idMap[$def.id])
   if($live.nodes.Count -gt 0){Write-Host ('Preserved existing workflow: '+$def.name);continue}
-  $json=$source|ConvertTo-Json -Depth 100
+  $json=$draftSources[$def.id]|ConvertTo-Json -Depth 100
   foreach($old in $idMap.Keys){$json=$json.Replace($old,$idMap[$old])};$json=$json.Replace('bqJFyooD3HYmCF5s',$table[0].id);$source=$json|ConvertFrom-Json
   foreach($node in $source.nodes){$node.PSObject.Properties.Remove('credentials')}
   $null=Api ('/workflows/'+$live.id+'?publishIfActive=false') 'PUT' @{name=$source.name;nodes=$source.nodes;connections=$source.connections;settings=$source.settings}
