@@ -11,7 +11,7 @@ $gmailKeyword = "n8n-no-match-$runId"
 $cases = @(
     @{ service='Gmail'; path='personal-ai-assistant'; operation='gmail_read'; parameters=@{keyword=$gmailKeyword; unread=$false; limit=1} },
     @{ service='Calendar'; path='personal-ai-assistant'; operation='calendar_read'; parameters=@{range='today'; calendar_id='primary'; timezone='Asia/Kolkata'} },
-    @{ service='Drive'; path='personal-ai-drive-v1'; operation='drive_list'; parameters=@{folder_id='CONFIGURE_N8N_DRIVE_ROOT_FOLDER_ID'; limit=1} },
+    @{ service='Drive'; path='personal-ai-drive-v1'; operation='drive_list'; parameters=@{limit=1} },
     @{ service='Classroom'; path='personal-ai-classroom-v1'; operation='classroom_list_courses'; parameters=@{} }
 )
 if ($Service) { $cases = @($cases | Where-Object { $_.service -in $Service }) }
